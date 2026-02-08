@@ -6,6 +6,7 @@ from arxivy.api.client import ArxivClient
 from arxivy.api.errors import ArxivError, NetworkError, NotFoundError
 from arxivy.api.ids import normalize_arxiv_id
 from arxivy.api.parser import parse_feed
+from arxivy.api.types import SortBy, SortOrder
 from arxivy.models import PaperListResult
 
 from .conftest import (
@@ -51,9 +52,9 @@ class TestParseFeed:
     def test_search_feed(self):
         entries, meta = parse_feed(SAMPLE_SEARCH_FEED)
         assert len(entries) == 1
-        assert meta["total_results"] == 1
-        assert meta["start_index"] == 0
-        assert meta["items_per_page"] == 1
+        assert meta.total_results == 1
+        assert meta.start_index == 0
+        assert meta.items_per_page == 1
 
     def test_search_feed_entry_fields(self):
         entries, _ = parse_feed(SAMPLE_SEARCH_FEED)
@@ -77,7 +78,7 @@ class TestParseFeed:
     def test_empty_feed(self):
         entries, meta = parse_feed(SAMPLE_EMPTY_FEED)
         assert entries == []
-        assert meta["total_results"] == 0
+        assert meta.total_results == 0
 
     def test_not_found_feed_returns_empty(self):
         """arXiv returns an entry with empty title for invalid IDs; we filter it out."""
@@ -87,7 +88,7 @@ class TestParseFeed:
     def test_multi_paper_feed(self):
         entries, meta = parse_feed(SAMPLE_MULTI_FEED)
         assert len(entries) == 2
-        assert meta["total_results"] == 2
+        assert meta.total_results == 2
         assert entries[0].arxiv_id == "1706.03762"
         assert entries[1].arxiv_id == "2010.11929"
 
@@ -138,7 +139,7 @@ class TestSearchParams:
 
         assert isinstance(result, PaperListResult)
         assert len(result.results) == 1
-        assert result.meta["query"] == "attention is all you need"
+        assert result.meta.query == "attention is all you need"
 
         request = httpx_mock.get_request()
         assert "search_query=all%3Aattention" in str(request.url)
@@ -158,7 +159,7 @@ class TestSearchParams:
         httpx_mock.add_response(text=SAMPLE_SEARCH_FEED)
 
         with ArxivClient(throttle_seconds=0) as api:
-            api.search("test", sort_by="submittedDate", sort_order="descending")
+            api.search("test", sort_by=SortBy.SUBMITTED_DATE, sort_order=SortOrder.DESCENDING)
 
         request = httpx_mock.get_request()
         url_str = str(request.url)
@@ -230,7 +231,7 @@ class TestGetNewParams:
         with ArxivClient(throttle_seconds=0) as api:
             result = api.get_new("cs.AI", limit=5)
 
-        assert result.meta["category"] == "cs.AI"
+        assert result.meta.category == "cs.AI"
 
         request = httpx_mock.get_request()
         url_str = str(request.url)

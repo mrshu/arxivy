@@ -22,6 +22,7 @@ from arxivy.api.constants import (
 from arxivy.api.errors import ArxivError, NetworkError, NotFoundError
 from arxivy.api.ids import normalize_arxiv_id
 from arxivy.api.parser import parse_feed
+from arxivy.api.types import SortBy, SortOrder
 from arxivy.models import Paper, PaperListResult
 
 
@@ -171,8 +172,8 @@ class ArxivClient:
         limit: int = 10,
         offset: int = 0,
         category: str | None = None,
-        sort_by: str | None = None,
-        sort_order: str | None = None,
+        sort_by: SortBy | str | None = None,
+        sort_order: SortOrder | str | None = None,
     ) -> PaperListResult:
         """Search arXiv papers.
 
@@ -197,15 +198,15 @@ class ArxivClient:
             "max_results": limit,
         }
         if sort_by:
-            params["sortBy"] = sort_by
+            params["sortBy"] = sort_by.value if isinstance(sort_by, SortBy) else sort_by
         if sort_order:
-            params["sortOrder"] = sort_order
+            params["sortOrder"] = sort_order.value if isinstance(sort_order, SortOrder) else sort_order
 
         xml_text = self._request(params)
         entries, meta = parse_feed(xml_text)
-        meta["query"] = query
+        meta.query = query
         if category:
-            meta["category"] = category
+            meta.category = category
         return PaperListResult(results=entries, meta=meta)
 
     def get_paper(self, arxiv_id: str) -> Paper:
@@ -274,5 +275,5 @@ class ArxivClient:
 
         xml_text = self._request(params)
         entries, meta = parse_feed(xml_text)
-        meta["category"] = category
+        meta.category = category
         return PaperListResult(results=entries, meta=meta)

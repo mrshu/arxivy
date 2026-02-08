@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from arxivy.api.client import ArxivClient
+from arxivy.api.types import SortBy, SortOrder
 from arxivy.models import Paper, PaperListResult
 
 ClientFactory = Callable[[], ArxivClient]
@@ -20,8 +21,8 @@ def run_search(
     limit: int,
     offset: int,
     category: str | None,
-    sort_by: str | None,
-    sort_order: str | None,
+    sort_by: SortBy | str | None,
+    sort_order: SortOrder | str | None,
     client_factory: ClientFactory | None = None,
 ) -> PaperListResult:
     if client_factory is None:

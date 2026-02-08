@@ -10,7 +10,7 @@ import json
 from dataclasses import asdict, is_dataclass
 from typing import Any
 
-from arxivy.models import PaperListResult
+from arxivy.models import PaperListMeta, PaperListResult
 
 
 def _make_serializable(obj: Any) -> Any:
@@ -29,7 +29,7 @@ def _make_serializable(obj: Any) -> Any:
 
 def format_json(
     data: Any,
-    meta: dict[str, Any] | None = None,
+    meta: PaperListMeta | dict[str, Any] | None = None,
     pretty: bool = False,
 ) -> str:
     """Format data as JSON.
@@ -49,20 +49,28 @@ def format_json(
 
     if isinstance(data, list):
         output: dict[str, Any] = {"results": data}
-        if meta:
+        if isinstance(meta, PaperListMeta):
+            output["meta"] = meta.to_dict()
+        elif meta:
             output["meta"] = meta
     elif isinstance(data, dict) and "error" in data:
         # Error payloads are already shaped as {"error": {...}}.
         output = data
-        if meta:
+        if isinstance(meta, PaperListMeta):
+            output.setdefault("meta", {}).update(meta.to_dict())
+        elif meta:
             output.setdefault("meta", {}).update(meta)
     elif isinstance(data, dict) and "results" in data:
         output = data
-        if meta:
+        if isinstance(meta, PaperListMeta):
+            output.setdefault("meta", {}).update(meta.to_dict())
+        elif meta:
             output.setdefault("meta", {}).update(meta)
     elif isinstance(data, dict):
         output = {"result": data}
-        if meta:
+        if isinstance(meta, PaperListMeta):
+            output["meta"] = meta.to_dict()
+        elif meta:
             output["meta"] = meta
     else:
         output = data

@@ -11,7 +11,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from arxivy.models import Author, Paper
+from arxivy.models import Author, Paper, PaperListMeta
 
 
 def _truncate(text: str, max_length: int = 60) -> str:
@@ -41,7 +41,7 @@ def _year_from_date(date_str: str) -> str:
 
 def format_papers_table(
     papers: list[Paper],
-    meta: dict[str, Any] | None = None,
+    meta: PaperListMeta | dict[str, Any] | None = None,
     show_abstract: bool = False,
 ) -> Table:
     """Build a Rich table for a list of papers.
@@ -77,7 +77,13 @@ def format_papers_table(
             row.append(paper.summary)
         table.add_row(*row)
 
-    if meta and meta.get("total_results"):
+    if isinstance(meta, PaperListMeta) and meta.total_results:
+        total = meta.total_results
+        start = meta.start_index
+        count = meta.items_per_page or len(papers)
+        table.caption = f"Showing {count} of {total} results (offset {start})"
+        table.caption_style = "dim"
+    elif isinstance(meta, dict) and meta.get("total_results"):
         total = meta.get("total_results", 0)
         start = meta.get("start_index", 0)
         count = meta.get("items_per_page", len(papers))

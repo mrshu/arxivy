@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import re
-from typing import Any
 from xml.etree.ElementTree import Element
 
 import defusedxml.ElementTree as DefusedET
 
 from arxivy.api.constants import ARXIV_NS, ATOM_NS, OPENSEARCH_NS
 from arxivy.api.ids import normalize_arxiv_id
-from arxivy.models import Author, Paper
+from arxivy.models import Author, Paper, PaperListMeta
 
 
 def parse_entry(entry: Element) -> Paper:
@@ -74,7 +73,7 @@ def parse_entry(entry: Element) -> Paper:
     )
 
 
-def parse_feed(xml_text: str) -> tuple[list[Paper], dict[str, Any]]:
+def parse_feed(xml_text: str) -> tuple[list[Paper], PaperListMeta]:
     """Parse an Atom feed response into (entries, meta)."""
     root = DefusedET.fromstring(xml_text)
 
@@ -82,11 +81,11 @@ def parse_feed(xml_text: str) -> tuple[list[Paper], dict[str, Any]]:
     start_el = root.find(f"{{{OPENSEARCH_NS}}}startIndex")
     per_page_el = root.find(f"{{{OPENSEARCH_NS}}}itemsPerPage")
 
-    meta = {
-        "total_results": int(total_el.text) if total_el is not None and total_el.text else 0,
-        "start_index": int(start_el.text) if start_el is not None and start_el.text else 0,
-        "items_per_page": int(per_page_el.text) if per_page_el is not None and per_page_el.text else 0,
-    }
+    meta = PaperListMeta(
+        total_results=int(total_el.text) if total_el is not None and total_el.text else 0,
+        start_index=int(start_el.text) if start_el is not None and start_el.text else 0,
+        items_per_page=int(per_page_el.text) if per_page_el is not None and per_page_el.text else 0,
+    )
 
     entries: list[Paper] = []
     for entry_el in root.findall(f"{{{ATOM_NS}}}entry"):

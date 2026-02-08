@@ -5,8 +5,9 @@ from unittest.mock import MagicMock, patch
 
 from typer.testing import CliRunner
 
+from arxivy.api.types import SortBy
 from arxivy.cli import app
-from arxivy.models import Author, Paper
+from arxivy.models import Author, Paper, PaperListMeta
 
 runner = CliRunner()
 
@@ -48,7 +49,7 @@ class TestSearchCommand:
                     summary="Test.",
                 ),
             ],
-            meta={"total_results": 1, "query": "attention"},
+            meta=PaperListMeta(total_results=1, query="attention"),
         )
 
         with patch("arxivy.commands.ArxivClient", return_value=mock_client):
@@ -75,7 +76,7 @@ class TestSearchCommand:
                     categories=["cs.CL"],
                 ),
             ],
-            meta={"total_results": 1, "query": "attention"},
+            meta=PaperListMeta(total_results=1, query="attention"),
         )
 
         with patch("arxivy.commands.ArxivClient", return_value=mock_client):
@@ -89,7 +90,7 @@ class TestSearchCommand:
         mock_client = _mock_client()
         from arxivy.models import PaperListResult
 
-        mock_client.search.return_value = PaperListResult(results=[], meta={"total_results": 0})
+        mock_client.search.return_value = PaperListResult(results=[], meta=PaperListMeta(total_results=0))
 
         with patch("arxivy.commands.ArxivClient", return_value=mock_client):
             result = runner.invoke(
@@ -103,13 +104,13 @@ class TestSearchCommand:
             limit=20,
             offset=0,
             category="cs.AI",
-            sort_by="submittedDate",
+            sort_by=SortBy.SUBMITTED_DATE,
             sort_order=None,
         )
 
     def test_search_error_json_flag_outputs_json(self):
         mock_client = _mock_client()
-        from arxivy.api.client import ArxivError
+        from arxivy.api.errors import ArxivError
 
         mock_client.search.side_effect = ArxivError("Boom", code="TEST")
 
@@ -248,7 +249,7 @@ class TestNewCommand:
                     categories=["cs.AI"],
                 ),
             ],
-            meta={"total_results": 100, "category": "cs.AI"},
+            meta=PaperListMeta(total_results=100, category="cs.AI"),
         )
 
         with patch("arxivy.commands.ArxivClient", return_value=mock_client):
@@ -264,7 +265,7 @@ class TestNewCommand:
         mock_client = _mock_client()
         from arxivy.models import PaperListResult
 
-        mock_client.get_new.return_value = PaperListResult(results=[], meta={"total_results": 0})
+        mock_client.get_new.return_value = PaperListResult(results=[], meta=PaperListMeta(total_results=0))
 
         with patch("arxivy.commands.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["new", "cs.AI", "--limit", "5"])
@@ -276,7 +277,7 @@ class TestNewCommand:
 class TestPaperCommandErrors:
     def test_paper_error_bibtex_flag_outputs_json(self):
         mock_client = _mock_client()
-        from arxivy.api.client import ArxivError
+        from arxivy.api.errors import ArxivError
 
         mock_client.get_paper.side_effect = ArxivError("Nope", code="TEST")
 
@@ -291,7 +292,7 @@ class TestPaperCommandErrors:
 
 class TestErrorHandling:
     def test_error_exits_nonzero(self):
-        from arxivy.api.client import ArxivError
+        from arxivy.api.errors import ArxivError
 
         mock_client = _mock_client()
         mock_client.search.side_effect = ArxivError("Something went wrong", code="TEST_ERROR")

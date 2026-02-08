@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import sys
-from typing import Annotated, Optional
+from collections.abc import Callable
+from typing import Annotated, Any, Optional
 
 import typer
 from rich.console import Console
 
 from arxivy import __version__
-from arxivy.api.client import ArxivError
+from arxivy.api.errors import ArxivError
+from arxivy.api.types import SortBy, SortOrder
 from arxivy.commands import run_bibtex, run_new, run_paper, run_search
 from arxivy.output import OutputMode, render_to_console, render_to_string, resolve_output_mode
 
@@ -88,6 +90,21 @@ def output_error(e: ArxivError, *, use_json: bool = False, use_bibtex: bool = Fa
     raise typer.Exit(1)
 
 
+def run_and_output(
+    func: Callable[..., Any],
+    *,
+    func_kwargs: dict[str, Any],
+    use_json: bool,
+    use_bibtex: bool,
+    show_abstract: bool,
+) -> None:
+    try:
+        data = func(**func_kwargs)
+        output_results(data, use_json=use_json, use_bibtex=use_bibtex, show_abstract=show_abstract)
+    except ArxivError as e:
+        output_error(e, use_json=use_json, use_bibtex=use_bibtex)
+
+
 @app.callback()
 def main(
     version: Annotated[
@@ -105,12 +122,20 @@ def search(
     offset: Annotated[int, typer.Option("--offset", help="Pagination offset")] = 0,
     category: Annotated[Optional[str], typer.Option("-c", "--category", help="Filter by category (e.g. cs.AI)")] = None,
     sort: Annotated[
-        Optional[str],
-        typer.Option("--sort", help="Sort by: relevance, lastUpdatedDate, submittedDate"),
+        Optional[SortBy],
+        typer.Option(
+            "--sort",
+            help="Sort by.",
+            show_choices=True,
+        ),
     ] = None,
     order: Annotated[
-        Optional[str],
-        typer.Option("--order", help="Sort order: ascending, descending"),
+        Optional[SortOrder],
+        typer.Option(
+            "--order",
+            help="Sort order.",
+            show_choices=True,
+        ),
     ] = None,
     json_output: Annotated[bool, typer.Option("--json", help="Output as JSON")] = False,
     bibtex_output: Annotated[bool, typer.Option("--bibtex", "-b", help="Output as BibTeX")] = False,
@@ -124,18 +149,20 @@ def search(
         arxivy search "diffusion models" --sort submittedDate --json
         arxivy search "reinforcement learning" --abstract
     """
-    try:
-        result = run_search(
-            query=query,
-            limit=limit,
-            offset=offset,
-            category=category,
-            sort_by=sort,
-            sort_order=order,
-        )
-        output_results(result, use_json=json_output, use_bibtex=bibtex_output, show_abstract=abstract)
-    except ArxivError as e:
-        output_error(e, use_json=json_output, use_bibtex=bibtex_output)
+    run_and_output(
+        run_search,
+        func_kwargs={
+            "query": query,
+            "limit": limit,
+            "offset": offset,
+            "category": category,
+            "sort_by": sort,
+            "sort_order": order,
+        },
+        use_json=json_output,
+        use_bibtex=bibtex_output,
+        show_abstract=abstract,
+    )
 
 
 @app.command()
@@ -156,14 +183,13 @@ def paper(
         arxivy paper 1706.03762 2010.11929 --json
         arxivy paper https://arxiv.org/abs/1706.03762
     """
-    try:
-        data = run_paper(ids=ids)
-        if isinstance(data, list):
-            output_results(data, use_json=json_output, use_bibtex=bibtex_output, show_abstract=abstract)
-        else:
-            output_results(data, use_json=json_output, use_bibtex=bibtex_output)
-    except ArxivError as e:
-        output_error(e, use_json=json_output, use_bibtex=bibtex_output)
+    run_and_output(
+        run_paper,
+        func_kwargs={"ids": ids},
+        use_json=json_output,
+        use_bibtex=bibtex_output,
+        show_abstract=abstract,
+    )
 
 
 @app.command()
@@ -178,11 +204,13 @@ def bibtex(
         arxivy bibtex 1706.03762
         arxivy bibtex 1706.03762 2010.11929
     """
-    try:
-        data = run_bibtex(ids=ids)
-        output_results(data, use_bibtex=True)
-    except ArxivError as e:
-        output_error(e, use_bibtex=True)
+    run_and_output(
+        run_bibtex,
+        func_kwargs={"ids": ids},
+        use_json=False,
+        use_bibtex=True,
+        show_abstract=False,
+    )
 
 
 @app.command()
@@ -203,11 +231,13 @@ def new(
         arxivy new math.CO -n 5 --bibtex
         arxivy new cs.LG -n 3 --abstract
     """
-    try:
-        result = run_new(category=category, limit=limit)
-        output_results(result, use_json=json_output, use_bibtex=bibtex_output, show_abstract=abstract)
-    except ArxivError as e:
-        output_error(e, use_json=json_output, use_bibtex=bibtex_output)
+    run_and_output(
+        run_new,
+        func_kwargs={"category": category, "limit": limit},
+        use_json=json_output,
+        use_bibtex=bibtex_output,
+        show_abstract=abstract,
+    )
 
 
 if __name__ == "__main__":
