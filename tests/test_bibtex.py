@@ -1,6 +1,6 @@
 """Tests for BibTeX formatting."""
 
-from arxivy.api.client import Author, Paper
+from arxivy.models import Author, Paper
 from arxivy.formatters.bibtex import (
     _escape_latex,
     _generate_citation_key,

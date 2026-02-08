@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, patch
 
 from typer.testing import CliRunner
 
-from arxivy.api.client import Author, Paper
+from arxivy.models import Author, Paper
 from arxivy.cli import app
 
 runner = CliRunner()
@@ -34,8 +34,10 @@ class TestVersion:
 class TestSearchCommand:
     def test_search_json_output(self):
         mock_client = _mock_client()
-        mock_client.search.return_value = {
-            "results": [
+        from arxivy.models import PaperListResult
+
+        mock_client.search.return_value = PaperListResult(
+            results=[
                 Paper(
                     arxiv_id="1706.03762",
                     title="Attention Is All You Need",
@@ -46,8 +48,8 @@ class TestSearchCommand:
                     summary="Test.",
                 ),
             ],
-            "meta": {"total_results": 1, "query": "attention"},
-        }
+            meta={"total_results": 1, "query": "attention"},
+        )
 
         with patch("arxivy.cli.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["search", "attention", "--json"])
@@ -60,8 +62,10 @@ class TestSearchCommand:
 
     def test_search_bibtex_output(self):
         mock_client = _mock_client()
-        mock_client.search.return_value = {
-            "results": [
+        from arxivy.models import PaperListResult
+
+        mock_client.search.return_value = PaperListResult(
+            results=[
                 Paper(
                     arxiv_id="1706.03762",
                     title="Attention Is All You Need",
@@ -71,8 +75,8 @@ class TestSearchCommand:
                     categories=["cs.CL"],
                 ),
             ],
-            "meta": {"total_results": 1, "query": "attention"},
-        }
+            meta={"total_results": 1, "query": "attention"},
+        )
 
         with patch("arxivy.cli.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["search", "attention", "--bibtex"])
@@ -83,7 +87,9 @@ class TestSearchCommand:
 
     def test_search_passes_options(self):
         mock_client = _mock_client()
-        mock_client.search.return_value = {"results": [], "meta": {"total_results": 0}}
+        from arxivy.models import PaperListResult
+
+        mock_client.search.return_value = PaperListResult(results=[], meta={"total_results": 0})
 
         with patch("arxivy.cli.ArxivClient", return_value=mock_client):
             result = runner.invoke(
@@ -215,8 +221,10 @@ class TestBibtexCommand:
 class TestNewCommand:
     def test_new_json(self):
         mock_client = _mock_client()
-        mock_client.get_new.return_value = {
-            "results": [
+        from arxivy.models import PaperListResult
+
+        mock_client.get_new.return_value = PaperListResult(
+            results=[
                 Paper(
                     arxiv_id="2401.00001",
                     title="Latest AI Paper",
@@ -226,8 +234,8 @@ class TestNewCommand:
                     categories=["cs.AI"],
                 ),
             ],
-            "meta": {"total_results": 100, "category": "cs.AI"},
-        }
+            meta={"total_results": 100, "category": "cs.AI"},
+        )
 
         with patch("arxivy.cli.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["new", "cs.AI", "--json"])
@@ -240,7 +248,9 @@ class TestNewCommand:
 
     def test_new_with_limit(self):
         mock_client = _mock_client()
-        mock_client.get_new.return_value = {"results": [], "meta": {"total_results": 0}}
+        from arxivy.models import PaperListResult
+
+        mock_client.get_new.return_value = PaperListResult(results=[], meta={"total_results": 0})
 
         with patch("arxivy.cli.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["new", "cs.AI", "--limit", "5"])

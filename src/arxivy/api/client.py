@@ -6,7 +6,6 @@ import random
 import re
 import sys
 import time
-from dataclasses import asdict, dataclass, field
 from typing import Any, Callable
 from xml.etree.ElementTree import Element
 
@@ -14,36 +13,7 @@ import defusedxml.ElementTree as DefusedET
 import httpx
 
 from arxivy import __version__
-
-
-@dataclass
-class Author:
-    """An arXiv paper author."""
-
-    name: str = ""
-    affiliation: str = ""
-
-
-@dataclass
-class Paper:
-    """A parsed arXiv paper entry."""
-
-    arxiv_id: str = ""
-    title: str = ""
-    summary: str = ""
-    authors: list[Author] = field(default_factory=list)
-    published: str = ""
-    updated: str = ""
-    categories: list[str] = field(default_factory=list)
-    primary_category: str = ""
-    comment: str = ""
-    journal_ref: str = ""
-    doi: str = ""
-    pdf_url: str = ""
-    abstract_url: str = ""
-
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+from arxivy.models import Author, Paper, PaperListResult
 
 # arXiv API base URL
 BASE_URL = "https://export.arxiv.org/api/query"
@@ -295,9 +265,14 @@ class ArxivClient:
         for attempt in range(self.max_retries + 1):
             try:
                 self._throttle()
-                self._last_request_time = time.monotonic()
 
-                response = self.client.get(BASE_URL, params=params)
+                try:
+                    response = self.client.get(BASE_URL, params=params)
+                finally:
+                    # Throttle is intended to enforce a minimum delay *between* requests.
+                    # Tracking the time after an attempt completes makes this invariant
+                    # independent of request latency.
+                    self._last_request_time = time.monotonic()
 
                 if response.status_code == 200:
                     return response.text
@@ -357,7 +332,7 @@ class ArxivClient:
         category: str | None = None,
         sort_by: str | None = None,
         sort_order: str | None = None,
-    ) -> dict[str, Any]:
+    ) -> PaperListResult:
         """Search arXiv papers.
 
         Args:
@@ -369,7 +344,7 @@ class ArxivClient:
             sort_order: "ascending" or "descending".
 
         Returns:
-            Dict with "results" (list of paper dicts) and "meta".
+            PaperListResult with "results" and optional "meta".
         """
         search_query = f"all:{query}"
         if category:
@@ -390,7 +365,7 @@ class ArxivClient:
         meta["query"] = query
         if category:
             meta["category"] = category
-        return {"results": entries, "meta": meta}
+        return PaperListResult(results=entries, meta=meta)
 
     def get_paper(self, arxiv_id: str) -> Paper:
         """Fetch a single paper by arXiv ID.
@@ -437,7 +412,7 @@ class ArxivClient:
         category: str,
         limit: int = 10,
         offset: int = 0,
-    ) -> dict[str, Any]:
+    ) -> PaperListResult:
         """Get recent papers in a category.
 
         Args:
@@ -446,7 +421,7 @@ class ArxivClient:
             offset: Pagination offset.
 
         Returns:
-            Dict with "results" and "meta".
+            PaperListResult with "results" and optional "meta".
         """
         params: dict[str, Any] = {
             "search_query": f"cat:{category}",
@@ -459,4 +434,4 @@ class ArxivClient:
         xml_text = self._request(params)
         entries, meta = _parse_feed(xml_text)
         meta["category"] = category
-        return {"results": entries, "meta": meta}
+        return PaperListResult(results=entries, meta=meta)

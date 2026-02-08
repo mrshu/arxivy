@@ -11,6 +11,8 @@ from arxivy.api.client import (
     _parse_feed,
 )
 
+from arxivy.models import PaperListResult
+
 from .conftest import (
     SAMPLE_EMPTY_FEED,
     SAMPLE_MULTI_FEED,
@@ -139,8 +141,9 @@ class TestSearchParams:
         with ArxivClient(throttle_seconds=0) as api:
             result = api.search("attention is all you need")
 
-        assert len(result["results"]) == 1
-        assert result["meta"]["query"] == "attention is all you need"
+        assert isinstance(result, PaperListResult)
+        assert len(result.results) == 1
+        assert result.meta["query"] == "attention is all you need"
 
         request = httpx_mock.get_request()
         assert "search_query=all%3Aattention" in str(request.url)
@@ -232,7 +235,7 @@ class TestGetNewParams:
         with ArxivClient(throttle_seconds=0) as api:
             result = api.get_new("cs.AI", limit=5)
 
-        assert result["meta"]["category"] == "cs.AI"
+        assert result.meta["category"] == "cs.AI"
 
         request = httpx_mock.get_request()
         url_str = str(request.url)
@@ -253,7 +256,7 @@ class TestRetryBehavior:
         with ArxivClient(throttle_seconds=0, max_retries=1, status_callback=lambda x: None) as api:
             result = api.search("test")
 
-        assert len(result["results"]) == 1
+        assert len(result.results) == 1
         assert len(httpx_mock.get_requests()) == 2
 
     def test_gives_up_after_max_retries(self, httpx_mock):
@@ -302,7 +305,7 @@ class TestContextManager:
 
         with ArxivClient(throttle_seconds=0) as api:
             result = api.search("test")
-            assert len(result["results"]) == 1
+            assert len(result.results) == 1
 
         # Client should be closed
         assert api._client is None

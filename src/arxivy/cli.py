@@ -2,18 +2,13 @@
 
 from __future__ import annotations
 
-import json
 import sys
 from typing import Annotated, Optional
 
 import typer
-from rich.console import Console
-
 from arxivy import __version__
-from arxivy.api.client import ArxivClient, ArxivError, Paper
-from arxivy.formatters.bibtex import format_bibtex, format_bibtex_batch
-from arxivy.formatters.json_fmt import format_json
-from arxivy.formatters.table import format_paper_detail, format_papers_table
+from arxivy.api.client import ArxivClient, ArxivError
+from arxivy.output import OutputMode, render_to_console, render_to_string, resolve_output_mode
 
 app = typer.Typer(
     name="arxivy",
@@ -39,6 +34,8 @@ JSON output structure:
     no_args_is_help=True,
 )
 
+from rich.console import Console
+
 console = Console()
 
 
@@ -54,41 +51,19 @@ def is_interactive() -> bool:
 
 
 def output_results(
-    data: dict | list,
-    meta: dict | None = None,
+    data,
+    *,
     use_json: bool = False,
     use_bibtex: bool = False,
-    single: bool = False,
     show_abstract: bool = False,
 ) -> None:
-    """Dispatch output to the appropriate formatter.
+    is_tty = is_interactive()
+    mode = resolve_output_mode(use_json=use_json, use_bibtex=use_bibtex, is_tty=is_tty)
+    if mode in (OutputMode.JSON, OutputMode.BIBTEX):
+        print(render_to_string(data, mode=mode, pretty=is_tty))
+        return
 
-    Priority: bibtex > json/piped > table.
-    """
-    if use_bibtex:
-        if isinstance(data, dict) and "results" in data:
-            papers = data["results"]
-        elif isinstance(data, list):
-            papers = data
-        else:
-            papers = [data]
-        print(format_bibtex_batch(papers))
-
-    elif use_json or not is_interactive():
-        print(format_json(data, meta=meta, pretty=is_interactive()))
-
-    else:
-        # Rich table / detail view
-        if single and isinstance(data, Paper):
-            format_paper_detail(data, console=console)
-        elif isinstance(data, dict) and "results" in data:
-            format_papers_table(
-                data["results"], meta=data.get("meta"), console=console, show_abstract=show_abstract,
-            )
-        elif isinstance(data, list):
-            format_papers_table(data, meta=meta, console=console, show_abstract=show_abstract)
-        else:
-            format_paper_detail(data, console=console)
+    render_to_console(data, console=console, show_abstract=show_abstract)
 
 
 def output_error(e: ArxivError) -> None:
@@ -98,7 +73,7 @@ def output_error(e: ArxivError) -> None:
         if e.suggestion:
             console.print(f"[dim]{e.suggestion}[/dim]")
     else:
-        print(json.dumps(e.to_dict(), ensure_ascii=False))
+        print(render_to_string(e.to_dict(), mode=OutputMode.JSON, pretty=False))
     raise typer.Exit(1)
 
 
@@ -175,7 +150,7 @@ def paper(
         with ArxivClient() as api:
             if len(ids) == 1:
                 result = api.get_paper(ids[0])
-                output_results(result, use_json=json_output, use_bibtex=bibtex_output, single=True)
+                output_results(result, use_json=json_output, use_bibtex=bibtex_output)
             else:
                 results = api.get_papers(ids)
                 output_results(results, use_json=json_output, use_bibtex=bibtex_output, show_abstract=abstract)
@@ -199,10 +174,10 @@ def bibtex(
         with ArxivClient() as api:
             if len(ids) == 1:
                 result = api.get_paper(ids[0])
-                print(format_bibtex(result))
+                output_results(result, use_bibtex=True)
             else:
                 results = api.get_papers(ids)
-                print(format_bibtex_batch(results))
+                output_results(results, use_bibtex=True)
     except ArxivError as e:
         output_error(e)
 

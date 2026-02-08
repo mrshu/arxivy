@@ -1,5 +1,14 @@
-"""arXiv API client."""
+"""Public API surface for arxivy."""
 
-from arxivy.api.client import ArxivClient, ArxivError, Author, NetworkError, NotFoundError, Paper
+from arxivy.api.client import ArxivClient, ArxivError, NetworkError, NotFoundError
+from arxivy.models import Author, Paper, PaperListResult
 
-__all__ = ["ArxivClient", "ArxivError", "Author", "NetworkError", "NotFoundError", "Paper"]
+__all__ = [
+    "ArxivClient",
+    "ArxivError",
+    "Author",
+    "NetworkError",
+    "NotFoundError",
+    "Paper",
+    "PaperListResult",
+]

@@ -1,15 +1,17 @@
-"""Rich table formatting for arXiv papers."""
+"""Rich table formatting for arXiv papers.
+
+Formatters should return Rich renderables; printing belongs in the CLI.
+"""
 
 from __future__ import annotations
 
 from typing import Any
 
-from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from arxivy.api.client import Author, Paper
+from arxivy.models import Author, Paper
 
 
 def _truncate(text: str, max_length: int = 60) -> str:
@@ -40,20 +42,18 @@ def _year_from_date(date_str: str) -> str:
 def format_papers_table(
     papers: list[Paper],
     meta: dict[str, Any] | None = None,
-    console: Console | None = None,
     show_abstract: bool = False,
-) -> None:
-    """Print papers as a Rich table to the console.
+) -> Table:
+    """Build a Rich table for a list of papers.
 
     Args:
         papers: List of Paper objects to display.
         meta: Optional pagination metadata.
-        console: Rich console instance.
         show_abstract: If True, include the abstract/summary column.
-    """
-    if console is None:
-        console = Console()
 
+    Returns:
+        A Rich Table.
+    """
     table = Table(show_header=True, header_style="bold", show_lines=show_abstract)
     table.add_column("arXiv ID", style="dim", no_wrap=True)
     table.add_column("Year", justify="right", no_wrap=True)
@@ -77,23 +77,20 @@ def format_papers_table(
             row.append(paper.summary)
         table.add_row(*row)
 
-    console.print(table)
-
-    if meta:
+    if meta and meta.get("total_results"):
         total = meta.get("total_results", 0)
         start = meta.get("start_index", 0)
         count = meta.get("items_per_page", len(papers))
-        if total:
-            console.print(f"\n[dim]Showing {count} of {total} results (offset {start})[/dim]")
+        table.caption = f"Showing {count} of {total} results (offset {start})"
+        table.caption_style = "dim"
+
+    return table
 
 
 def format_paper_detail(
     paper: Paper,
-    console: Console | None = None,
-) -> None:
-    """Print a detailed single-paper view as a Rich Panel."""
-    if console is None:
-        console = Console()
+) -> Panel:
+    """Build a detailed single-paper view as a Rich Panel."""
 
     lines = Text()
     lines.append(paper.title, style="bold")
@@ -162,5 +159,4 @@ def format_paper_detail(
         lines.append("Abstract: ", style="bold")
         lines.append(paper.summary)
 
-    panel = Panel(lines, title=f"arXiv:{paper.arxiv_id}", expand=False)
-    console.print(panel)
+    return Panel(lines, title=f"arXiv:{paper.arxiv_id}", expand=False)

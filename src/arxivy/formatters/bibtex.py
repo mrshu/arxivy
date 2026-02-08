@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from arxivy.api.client import Paper
+from arxivy.models import Paper
 
 
 def _normalize_to_ascii(text: str) -> str:

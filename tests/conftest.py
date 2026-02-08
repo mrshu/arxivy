@@ -2,7 +2,7 @@
 
 import pytest
 
-from arxivy.api.client import Author, Paper
+from arxivy.models import Author, Paper
 
 # ── Sample Atom XML Responses ────────────────────────────────
 
