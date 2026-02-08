@@ -3,7 +3,7 @@
 import pytest
 
 from arxivy.api.client import ArxivClient
-from arxivy.api.errors import ArxivError, NetworkError, NotFoundError
+from arxivy.api.errors import ArxivError, NetworkError, NotFoundError, RateLimitError
 from arxivy.api.ids import normalize_arxiv_id
 from arxivy.api.parser import parse_feed
 from arxivy.api.types import SortBy, SortOrder
@@ -125,6 +125,12 @@ class TestErrors:
         e = NetworkError("Connection refused")
         assert e.code == "NETWORK_ERROR"
         assert "Connection refused" in e.message
+
+    def test_rate_limit_error(self):
+        e = RateLimitError(retry_after=12)
+        assert e.code == "RATE_LIMITED"
+        assert e.status_code == 429
+        assert e.retry_after == 12
 
 
 # ── HTTP Request Parameters ──────────────────────────────────
@@ -275,6 +281,40 @@ class TestRetryBehavior:
                 api.search("test")
 
         assert exc.value.code == "API_ERROR"
+        assert len(httpx_mock.get_requests()) == 1
+
+    def test_retries_on_429(self, httpx_mock, monkeypatch):
+        monkeypatch.setattr("arxivy.api.client.random.random", lambda: 0.5)
+        sleep_calls: list[float] = []
+        monkeypatch.setattr("arxivy.api.client.time.sleep", lambda s: sleep_calls.append(float(s)))
+
+        httpx_mock.add_response(status_code=429, headers={"Retry-After": "1"})
+        httpx_mock.add_response(text=SAMPLE_SEARCH_FEED)
+
+        with ArxivClient(
+            throttle_seconds=0,
+            max_retries=1,
+            status_callback=lambda x: None,
+            retry_on_rate_limit=True,
+        ) as api:
+            result = api.search("test")
+
+        assert len(result.results) == 1
+        assert len(httpx_mock.get_requests()) == 2
+        assert sleep_calls == [1.0]
+
+    def test_rate_limit_no_retry_when_disabled(self, httpx_mock):
+        httpx_mock.add_response(status_code=429)
+
+        with ArxivClient(
+            throttle_seconds=0,
+            max_retries=3,
+            status_callback=lambda x: None,
+            retry_on_rate_limit=False,
+        ) as api:
+            with pytest.raises(RateLimitError):
+                api.search("test")
+
         assert len(httpx_mock.get_requests()) == 1
 
 

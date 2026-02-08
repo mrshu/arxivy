@@ -13,10 +13,14 @@ class ArxivError(Exception):
         message: str,
         code: str = "ARXIV_ERROR",
         suggestion: str | None = None,
+        status_code: int | None = None,
+        retry_after: int | None = None,
     ):
         self.message = message
         self.code = code
         self.suggestion = suggestion
+        self.status_code = status_code
+        self.retry_after = retry_after
         super().__init__(message)
 
     def to_dict(self) -> dict[str, Any]:
@@ -28,6 +32,10 @@ class ArxivError(Exception):
         }
         if self.suggestion:
             result["error"]["suggestion"] = self.suggestion
+        if self.status_code is not None:
+            result["error"]["status_code"] = self.status_code
+        if self.retry_after is not None:
+            result["error"]["retry_after"] = self.retry_after
         result["error"]["documentation"] = "https://info.arxiv.org/help/api/index.html"
         return result
 
@@ -54,3 +62,18 @@ class NetworkError(ArxivError):
             suggestion="Check your internet connection and try again",
         )
 
+
+class RateLimitError(ArxivError):
+    """Rate limit error (HTTP 429)."""
+
+    def __init__(self, retry_after: int | None = None):
+        super().__init__(
+            message="Rate limit exceeded",
+            code="RATE_LIMITED",
+            suggestion=(
+                "Wait and try again. arXiv asks clients to wait at least 3 seconds between requests; "
+                "on shared IPs you may need to wait longer"
+            ),
+            status_code=429,
+            retry_after=retry_after,
+        )

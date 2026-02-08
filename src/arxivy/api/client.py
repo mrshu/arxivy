@@ -19,7 +19,7 @@ from arxivy.api.constants import (
     DEFAULT_MAX_RETRY_WAIT,
     THROTTLE_SECONDS,
 )
-from arxivy.api.errors import ArxivError, NetworkError, NotFoundError
+from arxivy.api.errors import ArxivError, NetworkError, NotFoundError, RateLimitError
 from arxivy.api.ids import normalize_arxiv_id
 from arxivy.api.parser import parse_feed
 from arxivy.api.types import SortBy, SortOrder
@@ -36,6 +36,19 @@ def _default_status_callback(message: str) -> None:
 def _default_status_clear() -> None:
     if sys.stderr.isatty():
         print("\r\033[K", end="", file=sys.stderr, flush=True)
+    else:
+        # Nothing to clear in non-interactive environments.
+        return
+
+
+def _parse_retry_after(response: httpx.Response) -> int | None:
+    retry_after = response.headers.get("Retry-After")
+    if retry_after:
+        try:
+            return int(retry_after)
+        except ValueError:
+            return None
+    return None
 
 
 # Backwards-compatible aliases for older imports/tests.
@@ -61,11 +74,13 @@ class ArxivClient:
         max_retry_wait: int = DEFAULT_MAX_RETRY_WAIT,
         status_callback: Callable[[str], None] | None = None,
         throttle_seconds: float = THROTTLE_SECONDS,
+        retry_on_rate_limit: bool = True,
     ):
         self.max_retries = max_retries
         self.max_retry_wait = max_retry_wait
         self.status_callback = status_callback or _default_status_callback
         self.throttle_seconds = throttle_seconds
+        self.retry_on_rate_limit = retry_on_rate_limit
         self._client: httpx.Client | None = None
         self._last_request_time: float = 0.0
 
@@ -119,15 +134,26 @@ class ArxivClient:
                 if response.status_code == 200:
                     return response.text
 
+                if response.status_code == 429:
+                    retry_after = _parse_retry_after(response)
+                    last_error = RateLimitError(retry_after=retry_after)
+                    if self.retry_on_rate_limit and attempt < self.max_retries:
+                        wait = self._backoff_wait(attempt, retry_after)
+                        self._report_retry(wait, attempt, label="Rate limited")
+                        time.sleep(wait)
+                        continue
+                    raise last_error
+
                 # Retry on 5xx
                 if response.status_code >= 500:
                     last_error = ArxivError(
                         message=f"arXiv API returned {response.status_code}",
                         code="SERVER_ERROR",
+                        status_code=response.status_code,
                     )
                     if attempt < self.max_retries:
-                        wait = self._backoff_wait(attempt)
-                        self._report_retry(wait, attempt)
+                        wait = self._backoff_wait(attempt, None)
+                        self._report_retry(wait, attempt, label="Server error")
                         time.sleep(wait)
                         continue
                     raise last_error
@@ -137,13 +163,14 @@ class ArxivClient:
                     message=f"arXiv API returned {response.status_code}",
                     code="API_ERROR",
                     suggestion="Check the query parameters",
+                    status_code=response.status_code,
                 )
 
             except httpx.RequestError as e:
                 last_error = NetworkError(str(e))
                 if attempt < self.max_retries:
-                    wait = self._backoff_wait(attempt)
-                    self._report_retry(wait, attempt)
+                    wait = self._backoff_wait(attempt, None)
+                    self._report_retry(wait, attempt, label="Network error")
                     time.sleep(wait)
                     continue
                 raise last_error
@@ -153,15 +180,21 @@ class ArxivClient:
             raise last_error
         raise ArxivError(message="Request failed", code="UNKNOWN")
 
-    def _backoff_wait(self, attempt: int) -> float:
-        """Calculate exponential backoff with jitter."""
-        wait = min(2.0 ** attempt, self.max_retry_wait)
+    def _backoff_wait(self, attempt: int, retry_after: int | None) -> float:
+        """Calculate exponential backoff with jitter.
+
+        If retry_after is provided, prefer it (capped) as a baseline.
+        """
+        if retry_after is not None:
+            wait = min(float(retry_after), float(self.max_retry_wait))
+        else:
+            wait = min(2.0 ** attempt, self.max_retry_wait)
         jitter = wait * 0.25 * (random.random() * 2 - 1)
         return max(0.5, wait + jitter)
 
-    def _report_retry(self, wait_seconds: float, attempt: int) -> None:
+    def _report_retry(self, wait_seconds: float, attempt: int, *, label: str) -> None:
         self.status_callback(
-            f"Retrying ({attempt + 1}/{self.max_retries}) in {int(wait_seconds)}s..."
+            f"{label}. Retrying ({attempt + 1}/{self.max_retries}) in {int(wait_seconds)}s..."
         )
 
     # ── Public API ──────────────────────────────────────────────
