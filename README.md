@@ -341,6 +341,33 @@ uv run pytest -v
 uv run ruff check src/ tests/
 ```
 
+## Publishing
+
+This project follows the same publishing approach as the sibling tools in this family.
+
+### Trusted Publishing (recommended)
+
+Publishing to PyPI is automated via GitHub Actions using PyPI Trusted Publishing.
+To publish a new version:
+
+1. Bump `version` in `pyproject.toml`
+2. Update `CHANGELOG.md`
+3. Tag and push a release tag:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The `publish` workflow builds the package and runs `uv publish`.
+
+### Manual publish (fallback)
+
+```bash
+uv build
+uv publish
+```
+
 ## Design Philosophy
 
 Based on [CLI best practices](https://clig.dev/) and consistent with the sibling tools:
