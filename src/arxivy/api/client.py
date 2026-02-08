@@ -1,101 +1,28 @@
-"""arXiv API client with proactive throttling and Atom XML parsing."""
+"""arXiv API client with proactive throttling.
+
+HTTP concerns live here; parsing/IDs/errors are split into sibling modules.
+"""
 
 from __future__ import annotations
 
 import random
-import re
 import sys
 import time
 from typing import Any, Callable
-from xml.etree.ElementTree import Element
 
-import defusedxml.ElementTree as DefusedET
 import httpx
 
 from arxivy import __version__
-from arxivy.models import Author, Paper, PaperListResult
-
-# arXiv API base URL
-BASE_URL = "https://export.arxiv.org/api/query"
-
-# Atom XML namespaces
-ATOM_NS = "http://www.w3.org/2005/Atom"
-OPENSEARCH_NS = "http://a9.com/-/spec/opensearch/1.1/"
-ARXIV_NS = "http://arxiv.org/schemas/atom"
-
-# Throttle: arXiv asks for 3s between requests
-THROTTLE_SECONDS = 3.0
-
-# Retry defaults
-DEFAULT_MAX_RETRIES = 3
-DEFAULT_MAX_RETRY_WAIT = 60  # seconds
-
-
-class ArxivError(Exception):
-    """Base error for arXiv API issues."""
-
-    def __init__(
-        self,
-        message: str,
-        code: str = "ARXIV_ERROR",
-        suggestion: str | None = None,
-    ):
-        self.message = message
-        self.code = code
-        self.suggestion = suggestion
-        super().__init__(message)
-
-    def to_dict(self) -> dict[str, Any]:
-        result: dict[str, Any] = {
-            "error": {
-                "code": self.code,
-                "message": self.message,
-            }
-        }
-        if self.suggestion:
-            result["error"]["suggestion"] = self.suggestion
-        result["error"]["documentation"] = "https://info.arxiv.org/help/api/index.html"
-        return result
-
-
-class NotFoundError(ArxivError):
-    """Paper not found on arXiv."""
-
-    def __init__(self, arxiv_id: str):
-        self.arxiv_id = arxiv_id
-        super().__init__(
-            message=f"Paper not found: {arxiv_id}",
-            code="NOT_FOUND",
-            suggestion="Check the arXiv ID format (e.g. 1706.03762 or hep-ph/0601001)",
-        )
-
-
-class NetworkError(ArxivError):
-    """Network-level error contacting arXiv."""
-
-    def __init__(self, message: str):
-        super().__init__(
-            message=message,
-            code="NETWORK_ERROR",
-            suggestion="Check your internet connection and try again",
-        )
-
-
-def _normalize_arxiv_id(raw_id: str) -> str:
-    """Normalize an arXiv ID by stripping URLs and version suffixes.
-
-    Handles:
-        https://arxiv.org/abs/1706.03762v1 -> 1706.03762
-        http://arxiv.org/abs/hep-ph/0601001 -> hep-ph/0601001
-        1706.03762v2 -> 1706.03762
-        hep-ph/0601001 -> hep-ph/0601001
-    """
-    raw_id = raw_id.strip()
-    # Strip URL prefix
-    raw_id = re.sub(r"^https?://arxiv\.org/abs/", "", raw_id)
-    # Strip version suffix (e.g. v1, v2)
-    raw_id = re.sub(r"v\d+$", "", raw_id)
-    return raw_id
+from arxivy.api.constants import (
+    BASE_URL,
+    DEFAULT_MAX_RETRIES,
+    DEFAULT_MAX_RETRY_WAIT,
+    THROTTLE_SECONDS,
+)
+from arxivy.api.errors import ArxivError, NetworkError, NotFoundError
+from arxivy.api.ids import normalize_arxiv_id
+from arxivy.api.parser import parse_feed
+from arxivy.models import Paper, PaperListResult
 
 
 def _default_status_callback(message: str) -> None:
@@ -110,95 +37,9 @@ def _default_status_clear() -> None:
         print("\r\033[K", end="", file=sys.stderr, flush=True)
 
 
-def _parse_entry(entry: Element) -> Paper:
-    """Parse a single Atom <entry> element into a Paper dict."""
-    def _text(tag: str, ns: str = ATOM_NS) -> str:
-        el = entry.find(f"{{{ns}}}{tag}")
-        return (el.text or "").strip() if el is not None else ""
-
-    # arXiv ID from the <id> element (URL form)
-    raw_id = _text("id")
-    arxiv_id = re.sub(r"^https?://arxiv\.org/abs/", "", raw_id)
-    # Strip version for the canonical ID
-    arxiv_id_no_version = re.sub(r"v\d+$", "", arxiv_id)
-
-    # Authors
-    authors: list[Author] = []
-    for author_el in entry.findall(f"{{{ATOM_NS}}}author"):
-        name_el = author_el.find(f"{{{ATOM_NS}}}name")
-        affil_el = author_el.find(f"{{{ARXIV_NS}}}affiliation")
-        authors.append(Author(
-            name=(name_el.text or "").strip() if name_el is not None else "",
-            affiliation=(affil_el.text or "").strip() if affil_el is not None else "",
-        ))
-
-    # Categories
-    categories = []
-    for cat_el in entry.findall(f"{{{ATOM_NS}}}category"):
-        term = cat_el.get("term", "")
-        if term:
-            categories.append(term)
-
-    # Primary category
-    primary_cat_el = entry.find(f"{{{ARXIV_NS}}}primary_category")
-    primary_category = primary_cat_el.get("term", "") if primary_cat_el is not None else ""
-
-    # Links
-    pdf_url = ""
-    abstract_url = ""
-    for link_el in entry.findall(f"{{{ATOM_NS}}}link"):
-        href = link_el.get("href", "")
-        title = link_el.get("title", "")
-        link_type = link_el.get("type", "")
-        if title == "pdf" or link_type == "application/pdf":
-            pdf_url = href
-        elif link_el.get("rel") == "alternate":
-            abstract_url = href
-
-    # Clean up title and summary (arXiv includes newlines)
-    title = re.sub(r"\s+", " ", _text("title")).strip()
-    summary = re.sub(r"\s+", " ", _text("summary")).strip()
-
-    return Paper(
-        arxiv_id=arxiv_id_no_version,
-        title=title,
-        summary=summary,
-        authors=authors,
-        published=_text("published"),
-        updated=_text("updated"),
-        categories=categories,
-        primary_category=primary_category,
-        comment=_text("comment", ARXIV_NS),
-        journal_ref=_text("journal_ref", ARXIV_NS),
-        doi=_text("doi", ARXIV_NS),
-        pdf_url=pdf_url,
-        abstract_url=abstract_url,
-    )
-
-
-def _parse_feed(xml_text: str) -> tuple[list[Paper], dict[str, Any]]:
-    """Parse an Atom feed response into (entries, meta)."""
-    root = DefusedET.fromstring(xml_text)
-
-    # OpenSearch metadata
-    total_el = root.find(f"{{{OPENSEARCH_NS}}}totalResults")
-    start_el = root.find(f"{{{OPENSEARCH_NS}}}startIndex")
-    per_page_el = root.find(f"{{{OPENSEARCH_NS}}}itemsPerPage")
-
-    meta = {
-        "total_results": int(total_el.text) if total_el is not None and total_el.text else 0,
-        "start_index": int(start_el.text) if start_el is not None and start_el.text else 0,
-        "items_per_page": int(per_page_el.text) if per_page_el is not None and per_page_el.text else 0,
-    }
-
-    entries = []
-    for entry_el in root.findall(f"{{{ATOM_NS}}}entry"):
-        parsed = _parse_entry(entry_el)
-        # arXiv returns an entry with no title for empty results / not-found
-        if parsed.title:
-            entries.append(parsed)
-
-    return entries, meta
+# Backwards-compatible aliases for older imports/tests.
+_normalize_arxiv_id = normalize_arxiv_id
+_parse_feed = parse_feed
 
 
 class ArxivClient:
@@ -361,7 +202,7 @@ class ArxivClient:
             params["sortOrder"] = sort_order
 
         xml_text = self._request(params)
-        entries, meta = _parse_feed(xml_text)
+        entries, meta = parse_feed(xml_text)
         meta["query"] = query
         if category:
             meta["category"] = category
@@ -379,11 +220,11 @@ class ArxivClient:
         Raises:
             NotFoundError: If the paper doesn't exist.
         """
-        normalized = _normalize_arxiv_id(arxiv_id)
+        normalized = normalize_arxiv_id(arxiv_id)
         params: dict[str, Any] = {"id_list": normalized, "max_results": 1}
 
         xml_text = self._request(params)
-        entries, _ = _parse_feed(xml_text)
+        entries, _ = parse_feed(xml_text)
 
         if not entries:
             raise NotFoundError(arxiv_id)
@@ -399,12 +240,12 @@ class ArxivClient:
         Returns:
             List of paper dicts.
         """
-        normalized = [_normalize_arxiv_id(aid) for aid in arxiv_ids]
+        normalized = [normalize_arxiv_id(aid) for aid in arxiv_ids]
         id_list = ",".join(normalized)
         params: dict[str, Any] = {"id_list": id_list, "max_results": len(normalized)}
 
         xml_text = self._request(params)
-        entries, _ = _parse_feed(xml_text)
+        entries, _ = parse_feed(xml_text)
         return entries
 
     def get_new(
@@ -432,6 +273,6 @@ class ArxivClient:
         }
 
         xml_text = self._request(params)
-        entries, meta = _parse_feed(xml_text)
+        entries, meta = parse_feed(xml_text)
         meta["category"] = category
         return PaperListResult(results=entries, meta=meta)

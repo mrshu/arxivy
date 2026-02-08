@@ -1,6 +1,7 @@
 """Public API surface for arxivy."""
 
-from arxivy.api.client import ArxivClient, ArxivError, NetworkError, NotFoundError
+from arxivy.api.client import ArxivClient
+from arxivy.api.errors import ArxivError, NetworkError, NotFoundError
 from arxivy.models import Author, Paper, PaperListResult
 
 __all__ = [
