@@ -2,14 +2,10 @@
 
 import pytest
 
-from arxivy.api.client import (
-    ArxivClient,
-    ArxivError,
-    NetworkError,
-    NotFoundError,
-    _normalize_arxiv_id,
-    _parse_feed,
-)
+from arxivy.api.client import ArxivClient
+from arxivy.api.errors import ArxivError, NetworkError, NotFoundError
+from arxivy.api.ids import normalize_arxiv_id
+from arxivy.api.parser import parse_feed
 from arxivy.models import PaperListResult
 
 from .conftest import (
@@ -24,28 +20,28 @@ from .conftest import (
 
 class TestNormalizeArxivId:
     def test_plain_id(self):
-        assert _normalize_arxiv_id("1706.03762") == "1706.03762"
+        assert normalize_arxiv_id("1706.03762") == "1706.03762"
 
     def test_versioned_id(self):
-        assert _normalize_arxiv_id("1706.03762v7") == "1706.03762"
+        assert normalize_arxiv_id("1706.03762v7") == "1706.03762"
 
     def test_https_url(self):
-        assert _normalize_arxiv_id("https://arxiv.org/abs/1706.03762v7") == "1706.03762"
+        assert normalize_arxiv_id("https://arxiv.org/abs/1706.03762v7") == "1706.03762"
 
     def test_http_url(self):
-        assert _normalize_arxiv_id("http://arxiv.org/abs/1706.03762") == "1706.03762"
+        assert normalize_arxiv_id("http://arxiv.org/abs/1706.03762") == "1706.03762"
 
     def test_old_style_id(self):
-        assert _normalize_arxiv_id("hep-ph/0601001") == "hep-ph/0601001"
+        assert normalize_arxiv_id("hep-ph/0601001") == "hep-ph/0601001"
 
     def test_old_style_versioned(self):
-        assert _normalize_arxiv_id("hep-ph/0601001v2") == "hep-ph/0601001"
+        assert normalize_arxiv_id("hep-ph/0601001v2") == "hep-ph/0601001"
 
     def test_old_style_url(self):
-        assert _normalize_arxiv_id("https://arxiv.org/abs/hep-ph/0601001") == "hep-ph/0601001"
+        assert normalize_arxiv_id("https://arxiv.org/abs/hep-ph/0601001") == "hep-ph/0601001"
 
     def test_whitespace_stripped(self):
-        assert _normalize_arxiv_id("  1706.03762  ") == "1706.03762"
+        assert normalize_arxiv_id("  1706.03762  ") == "1706.03762"
 
 
 # ── XML Parsing ──────────────────────────────────────────────
@@ -53,14 +49,14 @@ class TestNormalizeArxivId:
 
 class TestParseFeed:
     def test_search_feed(self):
-        entries, meta = _parse_feed(SAMPLE_SEARCH_FEED)
+        entries, meta = parse_feed(SAMPLE_SEARCH_FEED)
         assert len(entries) == 1
         assert meta["total_results"] == 1
         assert meta["start_index"] == 0
         assert meta["items_per_page"] == 1
 
     def test_search_feed_entry_fields(self):
-        entries, _ = _parse_feed(SAMPLE_SEARCH_FEED)
+        entries, _ = parse_feed(SAMPLE_SEARCH_FEED)
         paper = entries[0]
 
         assert paper.arxiv_id == "1706.03762"
@@ -79,30 +75,30 @@ class TestParseFeed:
         assert paper.abstract_url == "http://arxiv.org/abs/1706.03762v7"
 
     def test_empty_feed(self):
-        entries, meta = _parse_feed(SAMPLE_EMPTY_FEED)
+        entries, meta = parse_feed(SAMPLE_EMPTY_FEED)
         assert entries == []
         assert meta["total_results"] == 0
 
     def test_not_found_feed_returns_empty(self):
         """arXiv returns an entry with empty title for invalid IDs; we filter it out."""
-        entries, meta = _parse_feed(SAMPLE_NOT_FOUND_FEED)
+        entries, meta = parse_feed(SAMPLE_NOT_FOUND_FEED)
         assert entries == []
 
     def test_multi_paper_feed(self):
-        entries, meta = _parse_feed(SAMPLE_MULTI_FEED)
+        entries, meta = parse_feed(SAMPLE_MULTI_FEED)
         assert len(entries) == 2
         assert meta["total_results"] == 2
         assert entries[0].arxiv_id == "1706.03762"
         assert entries[1].arxiv_id == "2010.11929"
 
     def test_title_whitespace_normalized(self):
-        entries, _ = _parse_feed(SAMPLE_SEARCH_FEED)
+        entries, _ = parse_feed(SAMPLE_SEARCH_FEED)
         # Title should have no extra whitespace
         assert "\n" not in entries[0].title
         assert "  " not in entries[0].title
 
     def test_summary_whitespace_normalized(self):
-        entries, _ = _parse_feed(SAMPLE_SEARCH_FEED)
+        entries, _ = parse_feed(SAMPLE_SEARCH_FEED)
         assert "\n" not in entries[0].summary
 
 
