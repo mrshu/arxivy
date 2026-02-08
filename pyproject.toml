@@ -44,6 +44,7 @@ arxivy = "arxivy.cli:app"
 
 [project.urls]
 Homepage = "https://github.com/mrshu/arxivy"
+Documentation = "https://github.com/mrshu/arxivy#readme"
 Repository = "https://github.com/mrshu/arxivy"
 
 [tool.hatch.build.targets.wheel]
