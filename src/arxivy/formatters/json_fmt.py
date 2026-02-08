@@ -1,4 +1,8 @@
-"""JSON output formatting."""
+"""JSON output formatting.
+
+This module owns the "Python object -> JSON-serializable" conversion logic so
+other modules don't need to duplicate dataclass handling.
+"""
 
 from __future__ import annotations
 
@@ -6,9 +10,14 @@ import json
 from dataclasses import asdict, is_dataclass
 from typing import Any
 
+from arxivy.models import PaperListResult
+
 
 def _make_serializable(obj: Any) -> Any:
     """Recursively convert dataclass instances to dicts for JSON serialization."""
+    if isinstance(obj, PaperListResult):
+        # Preserve PaperListResult's omission of empty meta.
+        return obj.to_dict()
     if is_dataclass(obj) and not isinstance(obj, type):
         return asdict(obj)
     if isinstance(obj, list):
@@ -42,6 +51,11 @@ def format_json(
         output: dict[str, Any] = {"results": data}
         if meta:
             output["meta"] = meta
+    elif isinstance(data, dict) and "error" in data:
+        # Error payloads are already shaped as {"error": {...}}.
+        output = data
+        if meta:
+            output.setdefault("meta", {}).update(meta)
     elif isinstance(data, dict) and "results" in data:
         output = data
         if meta:
@@ -54,17 +68,3 @@ def format_json(
         output = data
 
     return json.dumps(output, indent=indent, ensure_ascii=False)
-
-
-def format_error_json(error_dict: dict[str, Any], pretty: bool = False) -> str:
-    """Format an error dict as JSON.
-
-    Args:
-        error_dict: Error dict from ArxivError.to_dict().
-        pretty: If True, pretty-print with indentation.
-
-    Returns:
-        JSON string.
-    """
-    indent = 2 if pretty else None
-    return json.dumps(error_dict, indent=indent, ensure_ascii=False)

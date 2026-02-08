@@ -10,7 +10,6 @@ from arxivy.api.client import (
     _normalize_arxiv_id,
     _parse_feed,
 )
-
 from arxivy.models import PaperListResult
 
 from .conftest import (

@@ -1,6 +1,5 @@
 """Tests for BibTeX formatting."""
 
-from arxivy.models import Author, Paper
 from arxivy.formatters.bibtex import (
     _escape_latex,
     _generate_citation_key,
@@ -8,6 +7,7 @@ from arxivy.formatters.bibtex import (
     format_bibtex,
     format_bibtex_batch,
 )
+from arxivy.models import Author, Paper
 
 
 class TestNormalizeToAscii:

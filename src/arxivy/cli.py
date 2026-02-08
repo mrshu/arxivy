@@ -6,8 +6,11 @@ import sys
 from typing import Annotated, Optional
 
 import typer
+from rich.console import Console
+
 from arxivy import __version__
-from arxivy.api.client import ArxivClient, ArxivError
+from arxivy.api.client import ArxivError
+from arxivy.commands import run_bibtex, run_new, run_paper, run_search
 from arxivy.output import OutputMode, render_to_console, render_to_string, resolve_output_mode
 
 app = typer.Typer(
@@ -33,8 +36,6 @@ JSON output structure:
 """,
     no_args_is_help=True,
 )
-
-from rich.console import Console
 
 console = Console()
 
@@ -66,14 +67,24 @@ def output_results(
     render_to_console(data, console=console, show_abstract=show_abstract)
 
 
-def output_error(e: ArxivError) -> None:
-    """Output an error in the appropriate format."""
-    if is_interactive():
+def output_error(e: ArxivError, *, use_json: bool = False, use_bibtex: bool = False) -> None:
+    """Output an error in the appropriate format.
+
+    Errors should follow the same output-mode rules as successful responses.
+    """
+    is_tty = is_interactive()
+    mode = resolve_output_mode(use_json=use_json, use_bibtex=use_bibtex, is_tty=is_tty)
+
+    # For errors, BibTeX isn't meaningful. Fall back to JSON when BibTeX is requested.
+    if mode is OutputMode.BIBTEX:
+        mode = OutputMode.JSON
+
+    if mode is OutputMode.JSON:
+        print(render_to_string(e.to_dict(), mode=mode, pretty=is_tty))
+    else:
         console.print(f"[red]Error:[/red] {e.message}")
         if e.suggestion:
             console.print(f"[dim]{e.suggestion}[/dim]")
-    else:
-        print(render_to_string(e.to_dict(), mode=OutputMode.JSON, pretty=False))
     raise typer.Exit(1)
 
 
@@ -114,18 +125,17 @@ def search(
         arxivy search "reinforcement learning" --abstract
     """
     try:
-        with ArxivClient() as api:
-            result = api.search(
-                query=query,
-                limit=limit,
-                offset=offset,
-                category=category,
-                sort_by=sort,
-                sort_order=order,
-            )
-            output_results(result, use_json=json_output, use_bibtex=bibtex_output, show_abstract=abstract)
+        result = run_search(
+            query=query,
+            limit=limit,
+            offset=offset,
+            category=category,
+            sort_by=sort,
+            sort_order=order,
+        )
+        output_results(result, use_json=json_output, use_bibtex=bibtex_output, show_abstract=abstract)
     except ArxivError as e:
-        output_error(e)
+        output_error(e, use_json=json_output, use_bibtex=bibtex_output)
 
 
 @app.command()
@@ -147,15 +157,13 @@ def paper(
         arxivy paper https://arxiv.org/abs/1706.03762
     """
     try:
-        with ArxivClient() as api:
-            if len(ids) == 1:
-                result = api.get_paper(ids[0])
-                output_results(result, use_json=json_output, use_bibtex=bibtex_output)
-            else:
-                results = api.get_papers(ids)
-                output_results(results, use_json=json_output, use_bibtex=bibtex_output, show_abstract=abstract)
+        data = run_paper(ids=ids)
+        if isinstance(data, list):
+            output_results(data, use_json=json_output, use_bibtex=bibtex_output, show_abstract=abstract)
+        else:
+            output_results(data, use_json=json_output, use_bibtex=bibtex_output)
     except ArxivError as e:
-        output_error(e)
+        output_error(e, use_json=json_output, use_bibtex=bibtex_output)
 
 
 @app.command()
@@ -171,15 +179,10 @@ def bibtex(
         arxivy bibtex 1706.03762 2010.11929
     """
     try:
-        with ArxivClient() as api:
-            if len(ids) == 1:
-                result = api.get_paper(ids[0])
-                output_results(result, use_bibtex=True)
-            else:
-                results = api.get_papers(ids)
-                output_results(results, use_bibtex=True)
+        data = run_bibtex(ids=ids)
+        output_results(data, use_bibtex=True)
     except ArxivError as e:
-        output_error(e)
+        output_error(e, use_bibtex=True)
 
 
 @app.command()
@@ -201,11 +204,10 @@ def new(
         arxivy new cs.LG -n 3 --abstract
     """
     try:
-        with ArxivClient() as api:
-            result = api.get_new(category=category, limit=limit)
-            output_results(result, use_json=json_output, use_bibtex=bibtex_output, show_abstract=abstract)
+        result = run_new(category=category, limit=limit)
+        output_results(result, use_json=json_output, use_bibtex=bibtex_output, show_abstract=abstract)
     except ArxivError as e:
-        output_error(e)
+        output_error(e, use_json=json_output, use_bibtex=bibtex_output)
 
 
 if __name__ == "__main__":

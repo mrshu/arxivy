@@ -5,8 +5,8 @@ from unittest.mock import MagicMock, patch
 
 from typer.testing import CliRunner
 
-from arxivy.models import Author, Paper
 from arxivy.cli import app
+from arxivy.models import Author, Paper
 
 runner = CliRunner()
 
@@ -51,7 +51,7 @@ class TestSearchCommand:
             meta={"total_results": 1, "query": "attention"},
         )
 
-        with patch("arxivy.cli.ArxivClient", return_value=mock_client):
+        with patch("arxivy.commands.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["search", "attention", "--json"])
 
         assert result.exit_code == 0
@@ -78,7 +78,7 @@ class TestSearchCommand:
             meta={"total_results": 1, "query": "attention"},
         )
 
-        with patch("arxivy.cli.ArxivClient", return_value=mock_client):
+        with patch("arxivy.commands.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["search", "attention", "--bibtex"])
 
         assert result.exit_code == 0
@@ -91,7 +91,7 @@ class TestSearchCommand:
 
         mock_client.search.return_value = PaperListResult(results=[], meta={"total_results": 0})
 
-        with patch("arxivy.cli.ArxivClient", return_value=mock_client):
+        with patch("arxivy.commands.ArxivClient", return_value=mock_client):
             result = runner.invoke(
                 app,
                 ["search", "test", "-c", "cs.AI", "--limit", "20", "--sort", "submittedDate"],
@@ -107,6 +107,20 @@ class TestSearchCommand:
             sort_order=None,
         )
 
+    def test_search_error_json_flag_outputs_json(self):
+        mock_client = _mock_client()
+        from arxivy.api.client import ArxivError
+
+        mock_client.search.side_effect = ArxivError("Boom", code="TEST")
+
+        with patch("arxivy.commands.ArxivClient", return_value=mock_client):
+            result = runner.invoke(app, ["search", "attention", "--json"])
+
+        assert result.exit_code == 1
+        data = json.loads(result.output)
+        assert data["error"]["code"] == "TEST"
+        assert data["error"]["message"] == "Boom"
+
 
 class TestPaperCommand:
     def test_single_paper_json(self):
@@ -121,7 +135,7 @@ class TestPaperCommand:
             summary="The Transformer.",
         )
 
-        with patch("arxivy.cli.ArxivClient", return_value=mock_client):
+        with patch("arxivy.commands.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["paper", "1706.03762", "--json"])
 
         assert result.exit_code == 0
@@ -146,7 +160,7 @@ class TestPaperCommand:
             ),
         ]
 
-        with patch("arxivy.cli.ArxivClient", return_value=mock_client):
+        with patch("arxivy.commands.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["paper", "1706.03762", "2010.11929", "--json"])
 
         assert result.exit_code == 0
@@ -165,7 +179,7 @@ class TestPaperCommand:
             categories=["cs.CL"],
         )
 
-        with patch("arxivy.cli.ArxivClient", return_value=mock_client):
+        with patch("arxivy.commands.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["paper", "1706.03762", "--bibtex"])
 
         assert result.exit_code == 0
@@ -184,7 +198,7 @@ class TestBibtexCommand:
             primary_category="cs.CL",
         )
 
-        with patch("arxivy.cli.ArxivClient", return_value=mock_client):
+        with patch("arxivy.commands.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["bibtex", "1706.03762"])
 
         assert result.exit_code == 0
@@ -211,7 +225,7 @@ class TestBibtexCommand:
             ),
         ]
 
-        with patch("arxivy.cli.ArxivClient", return_value=mock_client):
+        with patch("arxivy.commands.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["bibtex", "1706.03762", "2010.11929"])
 
         assert result.exit_code == 0
@@ -237,7 +251,7 @@ class TestNewCommand:
             meta={"total_results": 100, "category": "cs.AI"},
         )
 
-        with patch("arxivy.cli.ArxivClient", return_value=mock_client):
+        with patch("arxivy.commands.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["new", "cs.AI", "--json"])
 
         assert result.exit_code == 0
@@ -252,11 +266,27 @@ class TestNewCommand:
 
         mock_client.get_new.return_value = PaperListResult(results=[], meta={"total_results": 0})
 
-        with patch("arxivy.cli.ArxivClient", return_value=mock_client):
+        with patch("arxivy.commands.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["new", "cs.AI", "--limit", "5"])
 
         assert result.exit_code == 0
         mock_client.get_new.assert_called_once_with(category="cs.AI", limit=5)
+
+
+class TestPaperCommandErrors:
+    def test_paper_error_bibtex_flag_outputs_json(self):
+        mock_client = _mock_client()
+        from arxivy.api.client import ArxivError
+
+        mock_client.get_paper.side_effect = ArxivError("Nope", code="TEST")
+
+        with patch("arxivy.commands.ArxivClient", return_value=mock_client):
+            result = runner.invoke(app, ["paper", "1706.03762", "--bibtex"])
+
+        assert result.exit_code == 1
+        data = json.loads(result.output)
+        assert data["error"]["code"] == "TEST"
+        assert data["error"]["message"] == "Nope"
 
 
 class TestErrorHandling:
@@ -266,7 +296,7 @@ class TestErrorHandling:
         mock_client = _mock_client()
         mock_client.search.side_effect = ArxivError("Something went wrong", code="TEST_ERROR")
 
-        with patch("arxivy.cli.ArxivClient", return_value=mock_client):
+        with patch("arxivy.commands.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["search", "test"])
 
         assert result.exit_code == 1

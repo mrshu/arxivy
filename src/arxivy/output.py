@@ -5,7 +5,6 @@ The CLI decides *what* to render; this module decides *how* to render it.
 
 from __future__ import annotations
 
-from dataclasses import asdict, is_dataclass
 from enum import Enum
 from typing import Any
 
@@ -39,19 +38,12 @@ def resolve_output_mode(*, use_json: bool, use_bibtex: bool, is_tty: bool) -> Ou
     return OutputMode.TABLE
 
 
-def _to_jsonable(obj: Any) -> Any:
-    if isinstance(obj, PaperListResult):
-        return obj.to_dict()
-    if is_dataclass(obj) and not isinstance(obj, type):
-        return asdict(obj)
-    if isinstance(obj, list):
-        return [_to_jsonable(v) for v in obj]
-    if isinstance(obj, dict):
-        return {k: _to_jsonable(v) for k, v in obj.items()}
-    return obj
-
-
-def render_to_string(data: Paper | PaperListResult | list[Paper] | dict[str, Any], *, mode: OutputMode, pretty: bool) -> str:
+def render_to_string(
+    data: Paper | PaperListResult | list[Paper] | dict[str, Any],
+    *,
+    mode: OutputMode,
+    pretty: bool,
+) -> str:
     """Render output formats that are pure text."""
     if mode is OutputMode.BIBTEX:
         if isinstance(data, PaperListResult):
@@ -63,7 +55,7 @@ def render_to_string(data: Paper | PaperListResult | list[Paper] | dict[str, Any
         raise TypeError(f"Unsupported data for bibtex: {type(data)!r}")
 
     if mode is OutputMode.JSON:
-        return format_json(_to_jsonable(data), pretty=pretty)
+        return format_json(data, pretty=pretty)
 
     raise ValueError(f"render_to_string only supports JSON/BibTeX, got {mode}")
 
@@ -88,4 +80,3 @@ def render_to_console(
         return
 
     raise TypeError(f"Unsupported data for console rendering: {type(data)!r}")
-
