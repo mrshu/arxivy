@@ -348,11 +348,17 @@ This project follows the same publishing approach as the sibling tools in this f
 ### Trusted Publishing (recommended)
 
 Publishing to PyPI is automated via GitHub Actions using PyPI Trusted Publishing.
+You must configure the trusted publisher once in PyPI.
 To publish a new version:
 
-1. Bump `version` in `pyproject.toml`
-2. Update `CHANGELOG.md`
-3. Tag and push a release tag:
+1. In PyPI, add a Trusted Publisher for:
+   - Owner: `mrshu`
+   - Repository: `arxivy`
+   - Workflow: `.github/workflows/publish.yml`
+
+2. Bump `version` in `pyproject.toml`
+3. Update `CHANGELOG.md`
+4. Tag and push a release tag:
 
 ```bash
 git tag v0.1.0
