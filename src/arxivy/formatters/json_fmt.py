@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sys
 from dataclasses import asdict, is_dataclass
 from typing import Any
 
@@ -22,20 +21,20 @@ def _make_serializable(obj: Any) -> Any:
 def format_json(
     data: Any,
     meta: dict[str, Any] | None = None,
+    pretty: bool = False,
 ) -> str:
     """Format data as JSON.
-
-    Pretty-prints when stdout is a TTY, compact otherwise.
 
     Args:
         data: Paper data — a single Paper, list of Papers, or
               a dict with "results" and "meta" keys.
         meta: Optional metadata to include.
+        pretty: If True, pretty-print with indentation.
 
     Returns:
         JSON string.
     """
-    indent = 2 if sys.stdout.isatty() else None
+    indent = 2 if pretty else None
 
     data = _make_serializable(data)
 
@@ -57,14 +56,15 @@ def format_json(
     return json.dumps(output, indent=indent, ensure_ascii=False)
 
 
-def format_error_json(error_dict: dict[str, Any]) -> str:
+def format_error_json(error_dict: dict[str, Any], pretty: bool = False) -> str:
     """Format an error dict as JSON.
 
     Args:
         error_dict: Error dict from ArxivError.to_dict().
+        pretty: If True, pretty-print with indentation.
 
     Returns:
         JSON string.
     """
-    indent = 2 if sys.stdout.isatty() else None
+    indent = 2 if pretty else None
     return json.dumps(error_dict, indent=indent, ensure_ascii=False)

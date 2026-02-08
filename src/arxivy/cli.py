@@ -75,15 +75,7 @@ def output_results(
         print(format_bibtex_batch(papers))
 
     elif use_json or not is_interactive():
-        output = format_json(data, meta=meta)
-        if not is_interactive() and not use_json:
-            # Compact JSON when piped without explicit --json
-            try:
-                parsed = json.loads(output)
-                output = json.dumps(parsed, ensure_ascii=False)
-            except json.JSONDecodeError:
-                pass
-        print(output)
+        print(format_json(data, meta=meta, pretty=is_interactive()))
 
     else:
         # Rich table / detail view

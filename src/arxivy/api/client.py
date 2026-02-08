@@ -13,6 +13,8 @@ from xml.etree.ElementTree import Element
 import defusedxml.ElementTree as DefusedET
 import httpx
 
+from arxivy import __version__
+
 
 @dataclass
 class Author:
@@ -259,7 +261,7 @@ class ArxivClient:
     def client(self) -> httpx.Client:
         if self._client is None:
             self._client = httpx.Client(
-                headers={"User-Agent": "arxivy/0.1.0 (https://github.com/mrshu/arxivy)"},
+                headers={"User-Agent": f"arxivy/{__version__} (https://github.com/mrshu/arxivy)"},
                 timeout=30.0,
             )
         return self._client
