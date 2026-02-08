@@ -139,8 +139,7 @@ class ArxivClient:
                     last_error = RateLimitError(retry_after=retry_after)
                     if self.retry_on_rate_limit and attempt < self.max_retries:
                         wait = self._backoff_wait(attempt, retry_after)
-                        self._report_retry(wait, attempt, label="Rate limited")
-                        time.sleep(wait)
+                        self._wait_with_countdown(wait, attempt + 1)
                         continue
                     raise last_error
 
@@ -196,6 +195,34 @@ class ArxivClient:
         self.status_callback(
             f"{label}. Retrying ({attempt + 1}/{self.max_retries}) in {int(wait_seconds)}s..."
         )
+
+    def _wait_with_countdown(self, wait_seconds: float, attempt: int) -> None:
+        """Wait before a retry, showing a countdown when interactive."""
+
+        if not sys.stderr.isatty():
+            self.status_callback(
+                f"Rate limited. Retrying ({attempt}/{self.max_retries}) in {int(wait_seconds)}s..."
+            )
+            time.sleep(wait_seconds)
+            return
+
+        end_time = time.monotonic() + wait_seconds
+        while True:
+            remaining = end_time - time.monotonic()
+            if remaining <= 0:
+                break
+
+            if remaining >= 1:
+                msg = (
+                    f"Rate limited. Retrying ({attempt}/{self.max_retries}) in {int(remaining)}s..."
+                )
+            else:
+                msg = f"Rate limited. Retrying ({attempt}/{self.max_retries}) now..."
+
+            self.status_callback(msg)
+            time.sleep(min(0.5, remaining))
+
+        _default_status_clear()
 
     # ── Public API ──────────────────────────────────────────────
 
