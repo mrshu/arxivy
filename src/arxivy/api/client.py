@@ -6,10 +6,42 @@ import random
 import re
 import sys
 import time
-import xml.etree.ElementTree as ET
+from dataclasses import asdict, dataclass, field
 from typing import Any, Callable
+from xml.etree.ElementTree import Element
 
+import defusedxml.ElementTree as DefusedET
 import httpx
+
+
+@dataclass
+class Author:
+    """An arXiv paper author."""
+
+    name: str = ""
+    affiliation: str = ""
+
+
+@dataclass
+class Paper:
+    """A parsed arXiv paper entry."""
+
+    arxiv_id: str = ""
+    title: str = ""
+    summary: str = ""
+    authors: list[Author] = field(default_factory=list)
+    published: str = ""
+    updated: str = ""
+    categories: list[str] = field(default_factory=list)
+    primary_category: str = ""
+    comment: str = ""
+    journal_ref: str = ""
+    doi: str = ""
+    pdf_url: str = ""
+    abstract_url: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
 
 # arXiv API base URL
 BASE_URL = "https://export.arxiv.org/api/query"
@@ -106,8 +138,8 @@ def _default_status_clear() -> None:
         print("\r\033[K", end="", file=sys.stderr, flush=True)
 
 
-def _parse_entry(entry: ET.Element) -> dict[str, Any]:
-    """Parse a single Atom <entry> element into a dict."""
+def _parse_entry(entry: Element) -> Paper:
+    """Parse a single Atom <entry> element into a Paper dict."""
     def _text(tag: str, ns: str = ATOM_NS) -> str:
         el = entry.find(f"{{{ns}}}{tag}")
         return (el.text or "").strip() if el is not None else ""
@@ -119,14 +151,14 @@ def _parse_entry(entry: ET.Element) -> dict[str, Any]:
     arxiv_id_no_version = re.sub(r"v\d+$", "", arxiv_id)
 
     # Authors
-    authors = []
+    authors: list[Author] = []
     for author_el in entry.findall(f"{{{ATOM_NS}}}author"):
         name_el = author_el.find(f"{{{ATOM_NS}}}name")
         affil_el = author_el.find(f"{{{ARXIV_NS}}}affiliation")
-        authors.append({
-            "name": (name_el.text or "").strip() if name_el is not None else "",
-            "affiliation": (affil_el.text or "").strip() if affil_el is not None else "",
-        })
+        authors.append(Author(
+            name=(name_el.text or "").strip() if name_el is not None else "",
+            affiliation=(affil_el.text or "").strip() if affil_el is not None else "",
+        ))
 
     # Categories
     categories = []
@@ -155,26 +187,26 @@ def _parse_entry(entry: ET.Element) -> dict[str, Any]:
     title = re.sub(r"\s+", " ", _text("title")).strip()
     summary = re.sub(r"\s+", " ", _text("summary")).strip()
 
-    return {
-        "arxiv_id": arxiv_id_no_version,
-        "title": title,
-        "summary": summary,
-        "authors": authors,
-        "published": _text("published"),
-        "updated": _text("updated"),
-        "categories": categories,
-        "primary_category": primary_category,
-        "comment": _text("comment", ARXIV_NS),
-        "journal_ref": _text("journal_ref", ARXIV_NS),
-        "doi": _text("doi", ARXIV_NS),
-        "pdf_url": pdf_url,
-        "abstract_url": abstract_url,
-    }
+    return Paper(
+        arxiv_id=arxiv_id_no_version,
+        title=title,
+        summary=summary,
+        authors=authors,
+        published=_text("published"),
+        updated=_text("updated"),
+        categories=categories,
+        primary_category=primary_category,
+        comment=_text("comment", ARXIV_NS),
+        journal_ref=_text("journal_ref", ARXIV_NS),
+        doi=_text("doi", ARXIV_NS),
+        pdf_url=pdf_url,
+        abstract_url=abstract_url,
+    )
 
 
-def _parse_feed(xml_text: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+def _parse_feed(xml_text: str) -> tuple[list[Paper], dict[str, Any]]:
     """Parse an Atom feed response into (entries, meta)."""
-    root = ET.fromstring(xml_text)
+    root = DefusedET.fromstring(xml_text)
 
     # OpenSearch metadata
     total_el = root.find(f"{{{OPENSEARCH_NS}}}totalResults")
@@ -191,7 +223,7 @@ def _parse_feed(xml_text: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     for entry_el in root.findall(f"{{{ATOM_NS}}}entry"):
         parsed = _parse_entry(entry_el)
         # arXiv returns an entry with no title for empty results / not-found
-        if parsed["title"]:
+        if parsed.title:
             entries.append(parsed)
 
     return entries, meta
@@ -358,7 +390,7 @@ class ArxivClient:
             meta["category"] = category
         return {"results": entries, "meta": meta}
 
-    def get_paper(self, arxiv_id: str) -> dict[str, Any]:
+    def get_paper(self, arxiv_id: str) -> Paper:
         """Fetch a single paper by arXiv ID.
 
         Args:
@@ -381,7 +413,7 @@ class ArxivClient:
 
         return entries[0]
 
-    def get_papers(self, arxiv_ids: list[str]) -> list[dict[str, Any]]:
+    def get_papers(self, arxiv_ids: list[str]) -> list[Paper]:
         """Fetch multiple papers by arXiv IDs (batch).
 
         Args:

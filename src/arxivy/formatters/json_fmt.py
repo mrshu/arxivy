@@ -4,11 +4,23 @@ from __future__ import annotations
 
 import json
 import sys
+from dataclasses import asdict, is_dataclass
 from typing import Any
 
 
+def _make_serializable(obj: Any) -> Any:
+    """Recursively convert dataclass instances to dicts for JSON serialization."""
+    if is_dataclass(obj) and not isinstance(obj, type):
+        return asdict(obj)
+    if isinstance(obj, list):
+        return [_make_serializable(item) for item in obj]
+    if isinstance(obj, dict):
+        return {k: _make_serializable(v) for k, v in obj.items()}
+    return obj
+
+
 def format_json(
-    data: dict[str, Any] | list[dict[str, Any]],
+    data: Any,
     meta: dict[str, Any] | None = None,
 ) -> str:
     """Format data as JSON.
@@ -16,7 +28,7 @@ def format_json(
     Pretty-prints when stdout is a TTY, compact otherwise.
 
     Args:
-        data: Paper data — a single paper dict, list of papers, or
+        data: Paper data — a single Paper, list of Papers, or
               a dict with "results" and "meta" keys.
         meta: Optional metadata to include.
 
@@ -24,6 +36,8 @@ def format_json(
         JSON string.
     """
     indent = 2 if sys.stdout.isatty() else None
+
+    data = _make_serializable(data)
 
     if isinstance(data, list):
         output: dict[str, Any] = {"results": data}

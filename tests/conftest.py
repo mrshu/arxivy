@@ -2,6 +2,8 @@
 
 import pytest
 
+from arxivy.api.client import Author, Paper
+
 # ── Sample Atom XML Responses ────────────────────────────────
 
 SAMPLE_ENTRY_XML = """\
@@ -26,12 +28,12 @@ Transformer, based solely on attention mechanisms.</summary>
   </author>
   <link href="http://arxiv.org/abs/1706.03762v7" rel="alternate" type="text/html"/>
   <link title="pdf" href="http://arxiv.org/pdf/1706.03762v7" rel="related" type="application/pdf"/>
-  <arxiv:primary_category xmlns:arxiv="http://arxiv.org/schemas/atom" term="cs.CL"/>
+  <arxiv:primary_category term="cs.CL"/>
   <category term="cs.CL"/>
   <category term="cs.LG"/>
-  <arxiv:comment xmlns:arxiv="http://arxiv.org/schemas/atom">15 pages, 5 figures</arxiv:comment>
-  <arxiv:journal_ref xmlns:arxiv="http://arxiv.org/schemas/atom">Advances in Neural Information Processing Systems 30 (NIPS 2017)</arxiv:journal_ref>
-  <arxiv:doi xmlns:arxiv="http://arxiv.org/schemas/atom">10.48550/arXiv.1706.03762</arxiv:doi>
+  <arxiv:comment>15 pages, 5 figures</arxiv:comment>
+  <arxiv:journal_ref>Advances in Neural Information Processing Systems 30 (NIPS 2017)</arxiv:journal_ref>
+  <arxiv:doi>10.48550/arXiv.1706.03762</arxiv:doi>
 </entry>"""
 
 SAMPLE_SEARCH_FEED = f"""\
@@ -118,27 +120,27 @@ SAMPLE_MULTI_FEED = """\
 
 @pytest.fixture
 def sample_paper():
-    """A parsed paper dict matching the SAMPLE_ENTRY_XML."""
-    return {
-        "arxiv_id": "1706.03762",
-        "title": "Attention Is All You Need",
-        "summary": (
+    """A parsed Paper matching the SAMPLE_ENTRY_XML."""
+    return Paper(
+        arxiv_id="1706.03762",
+        title="Attention Is All You Need",
+        summary=(
             "The dominant sequence transduction models are based on complex recurrent or "
             "convolutional neural networks. We propose a new simple network architecture, the "
             "Transformer, based solely on attention mechanisms."
         ),
-        "authors": [
-            {"name": "Ashish Vaswani", "affiliation": "Google Brain"},
-            {"name": "Noam Shazeer", "affiliation": "Google Brain"},
-            {"name": "Niki Parmar", "affiliation": ""},
+        authors=[
+            Author(name="Ashish Vaswani", affiliation="Google Brain"),
+            Author(name="Noam Shazeer", affiliation="Google Brain"),
+            Author(name="Niki Parmar", affiliation=""),
         ],
-        "published": "2017-06-12T17:57:34Z",
-        "updated": "2023-08-02T01:31:28Z",
-        "categories": ["cs.CL", "cs.LG"],
-        "primary_category": "cs.CL",
-        "comment": "15 pages, 5 figures",
-        "journal_ref": "Advances in Neural Information Processing Systems 30 (NIPS 2017)",
-        "doi": "10.48550/arXiv.1706.03762",
-        "pdf_url": "http://arxiv.org/pdf/1706.03762v7",
-        "abstract_url": "http://arxiv.org/abs/1706.03762v7",
-    }
+        published="2017-06-12T17:57:34Z",
+        updated="2023-08-02T01:31:28Z",
+        categories=["cs.CL", "cs.LG"],
+        primary_category="cs.CL",
+        comment="15 pages, 5 figures",
+        journal_ref="Advances in Neural Information Processing Systems 30 (NIPS 2017)",
+        doi="10.48550/arXiv.1706.03762",
+        pdf_url="http://arxiv.org/pdf/1706.03762v7",
+        abstract_url="http://arxiv.org/abs/1706.03762v7",
+    )

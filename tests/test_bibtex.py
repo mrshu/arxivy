@@ -1,5 +1,6 @@
 """Tests for BibTeX formatting."""
 
+from arxivy.api.client import Author, Paper
 from arxivy.formatters.bibtex import (
     _escape_latex,
     _generate_citation_key,
@@ -45,63 +46,61 @@ class TestEscapeLatex:
 
 class TestGenerateCitationKey:
     def test_standard_paper(self):
-        paper = {
-            "authors": [{"name": "Ashish Vaswani"}],
-            "published": "2017-06-12T17:57:34Z",
-            "title": "Attention Is All You Need",
-        }
+        paper = Paper(
+            authors=[Author(name="Ashish Vaswani")],
+            published="2017-06-12T17:57:34Z",
+            title="Attention Is All You Need",
+        )
         assert _generate_citation_key(paper) == "vaswani2017attention"
 
     def test_skips_stopwords(self):
-        paper = {
-            "authors": [{"name": "John Doe"}],
-            "published": "2020-01-01T00:00:00Z",
-            "title": "The Art of Programming",
-        }
+        paper = Paper(
+            authors=[Author(name="John Doe")],
+            published="2020-01-01T00:00:00Z",
+            title="The Art of Programming",
+        )
         assert _generate_citation_key(paper) == "doe2020art"
 
     def test_no_authors(self):
-        paper = {"published": "2020-01-01T00:00:00Z", "title": "Anonymous Paper"}
+        paper = Paper(published="2020-01-01T00:00:00Z", title="Anonymous Paper")
         assert _generate_citation_key(paper) == "unknown2020anonymous"
 
     def test_no_published_date(self):
-        paper = {"authors": [{"name": "Jane Smith"}], "title": "Timeless Work"}
+        paper = Paper(authors=[Author(name="Jane Smith")], title="Timeless Work")
         assert _generate_citation_key(paper) == "smithnodatetimeless"
 
     def test_no_title(self):
-        paper = {"authors": [{"name": "Jane Smith"}], "published": "2020-01-01T00:00:00Z"}
+        paper = Paper(authors=[Author(name="Jane Smith")], published="2020-01-01T00:00:00Z")
         assert _generate_citation_key(paper) == "smith2020paper"
 
     def test_unicode_author(self):
-        paper = {
-            "authors": [{"name": "José García"}],
-            "published": "2020-01-01T00:00:00Z",
-            "title": "Test Paper",
-        }
+        paper = Paper(
+            authors=[Author(name="José García")],
+            published="2020-01-01T00:00:00Z",
+            title="Test Paper",
+        )
         assert _generate_citation_key(paper) == "garcia2020test"
 
     def test_multi_word_last_name(self):
-        paper = {
-            "authors": [{"name": "Vincent van Gogh"}],
-            "published": "1888-01-01T00:00:00Z",
-            "title": "Sunflowers",
-        }
+        paper = Paper(
+            authors=[Author(name="Vincent van Gogh")],
+            published="1888-01-01T00:00:00Z",
+            title="Sunflowers",
+        )
         assert _generate_citation_key(paper) == "gogh1888sunflowers"
 
 
 class TestFormatBibtex:
     def test_misc_entry_without_journal(self):
-        paper = {
-            "arxiv_id": "1706.03762",
-            "title": "Attention Is All You Need",
-            "authors": [{"name": "Ashish Vaswani"}, {"name": "Noam Shazeer"}],
-            "published": "2017-06-12T17:57:34Z",
-            "primary_category": "cs.CL",
-            "summary": "A great paper.",
-            "journal_ref": "",
-            "doi": "",
-            "abstract_url": "http://arxiv.org/abs/1706.03762v7",
-        }
+        paper = Paper(
+            arxiv_id="1706.03762",
+            title="Attention Is All You Need",
+            authors=[Author(name="Ashish Vaswani"), Author(name="Noam Shazeer")],
+            published="2017-06-12T17:57:34Z",
+            primary_category="cs.CL",
+            summary="A great paper.",
+            abstract_url="http://arxiv.org/abs/1706.03762v7",
+        )
         bib = format_bibtex(paper)
 
         assert "@misc{vaswani2017attention" in bib
@@ -113,17 +112,15 @@ class TestFormatBibtex:
         assert "primaryclass = {cs.CL}" in bib
 
     def test_article_entry_with_journal(self):
-        paper = {
-            "arxiv_id": "1706.03762",
-            "title": "Attention Is All You Need",
-            "authors": [{"name": "Ashish Vaswani"}],
-            "published": "2017-06-12T17:57:34Z",
-            "primary_category": "cs.CL",
-            "summary": "",
-            "journal_ref": "NeurIPS 2017",
-            "doi": "10.48550/arXiv.1706.03762",
-            "abstract_url": "",
-        }
+        paper = Paper(
+            arxiv_id="1706.03762",
+            title="Attention Is All You Need",
+            authors=[Author(name="Ashish Vaswani")],
+            published="2017-06-12T17:57:34Z",
+            primary_category="cs.CL",
+            journal_ref="NeurIPS 2017",
+            doi="10.48550/arXiv.1706.03762",
+        )
         bib = format_bibtex(paper)
 
         assert "@article{vaswani2017attention" in bib
@@ -131,47 +128,31 @@ class TestFormatBibtex:
         assert "doi = {10.48550/arXiv.1706.03762}" in bib
 
     def test_escapes_special_chars_in_title(self):
-        paper = {
-            "arxiv_id": "0000.00000",
-            "title": "100% Accuracy & More",
-            "authors": [],
-            "published": "2021-01-01T00:00:00Z",
-            "primary_category": "",
-            "summary": "",
-            "journal_ref": "",
-            "doi": "",
-            "abstract_url": "",
-        }
+        paper = Paper(
+            arxiv_id="0000.00000",
+            title="100% Accuracy & More",
+            published="2021-01-01T00:00:00Z",
+        )
         bib = format_bibtex(paper)
         assert r"100\% Accuracy \& More" in bib
 
     def test_includes_url(self):
-        paper = {
-            "arxiv_id": "1706.03762",
-            "title": "Test",
-            "authors": [],
-            "published": "2017-01-01T00:00:00Z",
-            "primary_category": "",
-            "summary": "",
-            "journal_ref": "",
-            "doi": "",
-            "abstract_url": "http://arxiv.org/abs/1706.03762v7",
-        }
+        paper = Paper(
+            arxiv_id="1706.03762",
+            title="Test",
+            published="2017-01-01T00:00:00Z",
+            abstract_url="http://arxiv.org/abs/1706.03762v7",
+        )
         bib = format_bibtex(paper)
         assert "url = {http://arxiv.org/abs/1706.03762v7}" in bib
 
     def test_truncates_long_abstract(self):
-        paper = {
-            "arxiv_id": "0000.00000",
-            "title": "Test",
-            "authors": [],
-            "published": "2020-01-01T00:00:00Z",
-            "primary_category": "",
-            "summary": "x" * 2000,
-            "journal_ref": "",
-            "doi": "",
-            "abstract_url": "",
-        }
+        paper = Paper(
+            arxiv_id="0000.00000",
+            title="Test",
+            published="2020-01-01T00:00:00Z",
+            summary="x" * 2000,
+        )
         bib = format_bibtex(paper)
         assert "..." in bib
         # The abstract field value should be at most ~1000 chars
@@ -181,28 +162,20 @@ class TestFormatBibtex:
 class TestFormatBibtexBatch:
     def test_multiple_papers(self):
         papers = [
-            {
-                "arxiv_id": "1706.03762",
-                "title": "First Paper",
-                "authors": [{"name": "Author One"}],
-                "published": "2017-01-01T00:00:00Z",
-                "primary_category": "cs.CL",
-                "summary": "",
-                "journal_ref": "",
-                "doi": "",
-                "abstract_url": "",
-            },
-            {
-                "arxiv_id": "2010.11929",
-                "title": "Second Paper",
-                "authors": [{"name": "Author Two"}],
-                "published": "2020-01-01T00:00:00Z",
-                "primary_category": "cs.CV",
-                "summary": "",
-                "journal_ref": "",
-                "doi": "",
-                "abstract_url": "",
-            },
+            Paper(
+                arxiv_id="1706.03762",
+                title="First Paper",
+                authors=[Author(name="Author One")],
+                published="2017-01-01T00:00:00Z",
+                primary_category="cs.CL",
+            ),
+            Paper(
+                arxiv_id="2010.11929",
+                title="Second Paper",
+                authors=[Author(name="Author Two")],
+                published="2020-01-01T00:00:00Z",
+                primary_category="cs.CV",
+            ),
         ]
         output = format_bibtex_batch(papers)
         assert output.count("@misc") == 2
@@ -211,17 +184,11 @@ class TestFormatBibtexBatch:
 
     def test_skips_none_papers(self):
         papers = [
-            {
-                "arxiv_id": "1706.03762",
-                "title": "Valid",
-                "authors": [],
-                "published": "2020-01-01T00:00:00Z",
-                "primary_category": "",
-                "summary": "",
-                "journal_ref": "",
-                "doi": "",
-                "abstract_url": "",
-            },
+            Paper(
+                arxiv_id="1706.03762",
+                title="Valid",
+                published="2020-01-01T00:00:00Z",
+            ),
             None,
         ]
         output = format_bibtex_batch(papers)

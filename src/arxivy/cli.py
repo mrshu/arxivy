@@ -10,9 +10,9 @@ import typer
 from rich.console import Console
 
 from arxivy import __version__
-from arxivy.api.client import ArxivClient, ArxivError
+from arxivy.api.client import ArxivClient, ArxivError, Paper
 from arxivy.formatters.bibtex import format_bibtex, format_bibtex_batch
-from arxivy.formatters.json_fmt import format_error_json, format_json
+from arxivy.formatters.json_fmt import format_json
 from arxivy.formatters.table import format_paper_detail, format_papers_table
 
 app = typer.Typer(
@@ -87,7 +87,7 @@ def output_results(
 
     else:
         # Rich table / detail view
-        if single and isinstance(data, dict) and "results" not in data:
+        if single and isinstance(data, Paper):
             format_paper_detail(data, console=console)
         elif isinstance(data, dict) and "results" in data:
             format_papers_table(

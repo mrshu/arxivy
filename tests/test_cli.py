@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 
 from typer.testing import CliRunner
 
+from arxivy.api.client import Author, Paper
 from arxivy.cli import app
 
 runner = CliRunner()
@@ -35,21 +36,15 @@ class TestSearchCommand:
         mock_client = _mock_client()
         mock_client.search.return_value = {
             "results": [
-                {
-                    "arxiv_id": "1706.03762",
-                    "title": "Attention Is All You Need",
-                    "authors": [{"name": "Ashish Vaswani", "affiliation": ""}],
-                    "published": "2017-06-12T17:57:34Z",
-                    "primary_category": "cs.CL",
-                    "categories": ["cs.CL"],
-                    "summary": "Test.",
-                    "updated": "",
-                    "comment": "",
-                    "journal_ref": "",
-                    "doi": "",
-                    "pdf_url": "",
-                    "abstract_url": "",
-                }
+                Paper(
+                    arxiv_id="1706.03762",
+                    title="Attention Is All You Need",
+                    authors=[Author(name="Ashish Vaswani")],
+                    published="2017-06-12T17:57:34Z",
+                    primary_category="cs.CL",
+                    categories=["cs.CL"],
+                    summary="Test.",
+                ),
             ],
             "meta": {"total_results": 1, "query": "attention"},
         }
@@ -67,21 +62,14 @@ class TestSearchCommand:
         mock_client = _mock_client()
         mock_client.search.return_value = {
             "results": [
-                {
-                    "arxiv_id": "1706.03762",
-                    "title": "Attention Is All You Need",
-                    "authors": [{"name": "Ashish Vaswani"}],
-                    "published": "2017-06-12T17:57:34Z",
-                    "primary_category": "cs.CL",
-                    "categories": ["cs.CL"],
-                    "summary": "",
-                    "updated": "",
-                    "comment": "",
-                    "journal_ref": "",
-                    "doi": "",
-                    "pdf_url": "",
-                    "abstract_url": "",
-                }
+                Paper(
+                    arxiv_id="1706.03762",
+                    title="Attention Is All You Need",
+                    authors=[Author(name="Ashish Vaswani")],
+                    published="2017-06-12T17:57:34Z",
+                    primary_category="cs.CL",
+                    categories=["cs.CL"],
+                ),
             ],
             "meta": {"total_results": 1, "query": "attention"},
         }
@@ -117,21 +105,15 @@ class TestSearchCommand:
 class TestPaperCommand:
     def test_single_paper_json(self):
         mock_client = _mock_client()
-        mock_client.get_paper.return_value = {
-            "arxiv_id": "1706.03762",
-            "title": "Attention Is All You Need",
-            "authors": [{"name": "Ashish Vaswani", "affiliation": ""}],
-            "published": "2017-06-12T17:57:34Z",
-            "primary_category": "cs.CL",
-            "categories": ["cs.CL"],
-            "summary": "The Transformer.",
-            "updated": "",
-            "comment": "",
-            "journal_ref": "",
-            "doi": "",
-            "pdf_url": "",
-            "abstract_url": "",
-        }
+        mock_client.get_paper.return_value = Paper(
+            arxiv_id="1706.03762",
+            title="Attention Is All You Need",
+            authors=[Author(name="Ashish Vaswani")],
+            published="2017-06-12T17:57:34Z",
+            primary_category="cs.CL",
+            categories=["cs.CL"],
+            summary="The Transformer.",
+        )
 
         with patch("arxivy.cli.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["paper", "1706.03762", "--json"])
@@ -144,36 +126,18 @@ class TestPaperCommand:
     def test_multiple_papers_json(self):
         mock_client = _mock_client()
         mock_client.get_papers.return_value = [
-            {
-                "arxiv_id": "1706.03762",
-                "title": "Paper 1",
-                "authors": [],
-                "published": "2017-01-01T00:00:00Z",
-                "primary_category": "cs.CL",
-                "categories": [],
-                "summary": "",
-                "updated": "",
-                "comment": "",
-                "journal_ref": "",
-                "doi": "",
-                "pdf_url": "",
-                "abstract_url": "",
-            },
-            {
-                "arxiv_id": "2010.11929",
-                "title": "Paper 2",
-                "authors": [],
-                "published": "2020-01-01T00:00:00Z",
-                "primary_category": "cs.CV",
-                "categories": [],
-                "summary": "",
-                "updated": "",
-                "comment": "",
-                "journal_ref": "",
-                "doi": "",
-                "pdf_url": "",
-                "abstract_url": "",
-            },
+            Paper(
+                arxiv_id="1706.03762",
+                title="Paper 1",
+                published="2017-01-01T00:00:00Z",
+                primary_category="cs.CL",
+            ),
+            Paper(
+                arxiv_id="2010.11929",
+                title="Paper 2",
+                published="2020-01-01T00:00:00Z",
+                primary_category="cs.CV",
+            ),
         ]
 
         with patch("arxivy.cli.ArxivClient", return_value=mock_client):
@@ -186,21 +150,14 @@ class TestPaperCommand:
 
     def test_paper_bibtex(self):
         mock_client = _mock_client()
-        mock_client.get_paper.return_value = {
-            "arxiv_id": "1706.03762",
-            "title": "Attention Is All You Need",
-            "authors": [{"name": "Vaswani"}],
-            "published": "2017-06-12T17:57:34Z",
-            "primary_category": "cs.CL",
-            "categories": ["cs.CL"],
-            "summary": "",
-            "updated": "",
-            "comment": "",
-            "journal_ref": "",
-            "doi": "",
-            "pdf_url": "",
-            "abstract_url": "",
-        }
+        mock_client.get_paper.return_value = Paper(
+            arxiv_id="1706.03762",
+            title="Attention Is All You Need",
+            authors=[Author(name="Vaswani")],
+            published="2017-06-12T17:57:34Z",
+            primary_category="cs.CL",
+            categories=["cs.CL"],
+        )
 
         with patch("arxivy.cli.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["paper", "1706.03762", "--bibtex"])
@@ -213,21 +170,13 @@ class TestPaperCommand:
 class TestBibtexCommand:
     def test_single_bibtex(self):
         mock_client = _mock_client()
-        mock_client.get_paper.return_value = {
-            "arxiv_id": "1706.03762",
-            "title": "Attention Is All You Need",
-            "authors": [{"name": "Ashish Vaswani"}],
-            "published": "2017-06-12T17:57:34Z",
-            "primary_category": "cs.CL",
-            "categories": [],
-            "summary": "",
-            "updated": "",
-            "comment": "",
-            "journal_ref": "",
-            "doi": "",
-            "pdf_url": "",
-            "abstract_url": "",
-        }
+        mock_client.get_paper.return_value = Paper(
+            arxiv_id="1706.03762",
+            title="Attention Is All You Need",
+            authors=[Author(name="Ashish Vaswani")],
+            published="2017-06-12T17:57:34Z",
+            primary_category="cs.CL",
+        )
 
         with patch("arxivy.cli.ArxivClient", return_value=mock_client):
             result = runner.invoke(app, ["bibtex", "1706.03762"])
@@ -240,28 +189,20 @@ class TestBibtexCommand:
     def test_batch_bibtex(self):
         mock_client = _mock_client()
         mock_client.get_papers.return_value = [
-            {
-                "arxiv_id": "1706.03762",
-                "title": "First",
-                "authors": [{"name": "Author A"}],
-                "published": "2017-01-01T00:00:00Z",
-                "primary_category": "cs.CL",
-                "summary": "",
-                "journal_ref": "",
-                "doi": "",
-                "abstract_url": "",
-            },
-            {
-                "arxiv_id": "2010.11929",
-                "title": "Second",
-                "authors": [{"name": "Author B"}],
-                "published": "2020-01-01T00:00:00Z",
-                "primary_category": "cs.CV",
-                "summary": "",
-                "journal_ref": "",
-                "doi": "",
-                "abstract_url": "",
-            },
+            Paper(
+                arxiv_id="1706.03762",
+                title="First",
+                authors=[Author(name="Author A")],
+                published="2017-01-01T00:00:00Z",
+                primary_category="cs.CL",
+            ),
+            Paper(
+                arxiv_id="2010.11929",
+                title="Second",
+                authors=[Author(name="Author B")],
+                published="2020-01-01T00:00:00Z",
+                primary_category="cs.CV",
+            ),
         ]
 
         with patch("arxivy.cli.ArxivClient", return_value=mock_client):
@@ -276,21 +217,14 @@ class TestNewCommand:
         mock_client = _mock_client()
         mock_client.get_new.return_value = {
             "results": [
-                {
-                    "arxiv_id": "2401.00001",
-                    "title": "Latest AI Paper",
-                    "authors": [{"name": "Researcher"}],
-                    "published": "2024-01-01T00:00:00Z",
-                    "primary_category": "cs.AI",
-                    "categories": ["cs.AI"],
-                    "summary": "",
-                    "updated": "",
-                    "comment": "",
-                    "journal_ref": "",
-                    "doi": "",
-                    "pdf_url": "",
-                    "abstract_url": "",
-                }
+                Paper(
+                    arxiv_id="2401.00001",
+                    title="Latest AI Paper",
+                    authors=[Author(name="Researcher")],
+                    published="2024-01-01T00:00:00Z",
+                    primary_category="cs.AI",
+                    categories=["cs.AI"],
+                ),
             ],
             "meta": {"total_results": 100, "category": "cs.AI"},
         }

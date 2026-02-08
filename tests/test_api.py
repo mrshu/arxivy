@@ -8,7 +8,6 @@ from arxivy.api.client import (
     NetworkError,
     NotFoundError,
     _normalize_arxiv_id,
-    _parse_entry,
     _parse_feed,
 )
 
@@ -18,7 +17,6 @@ from .conftest import (
     SAMPLE_NOT_FOUND_FEED,
     SAMPLE_SEARCH_FEED,
 )
-
 
 # ── ID Normalization ─────────────────────────────────────────
 
@@ -64,20 +62,20 @@ class TestParseFeed:
         entries, _ = _parse_feed(SAMPLE_SEARCH_FEED)
         paper = entries[0]
 
-        assert paper["arxiv_id"] == "1706.03762"
-        assert paper["title"] == "Attention Is All You Need"
-        assert len(paper["authors"]) == 3
-        assert paper["authors"][0]["name"] == "Ashish Vaswani"
-        assert paper["authors"][0]["affiliation"] == "Google Brain"
-        assert paper["published"] == "2017-06-12T17:57:34Z"
-        assert paper["primary_category"] == "cs.CL"
-        assert "cs.CL" in paper["categories"]
-        assert "cs.LG" in paper["categories"]
-        assert paper["comment"] == "15 pages, 5 figures"
-        assert "NIPS 2017" in paper["journal_ref"]
-        assert paper["doi"] == "10.48550/arXiv.1706.03762"
-        assert paper["pdf_url"] == "http://arxiv.org/pdf/1706.03762v7"
-        assert paper["abstract_url"] == "http://arxiv.org/abs/1706.03762v7"
+        assert paper.arxiv_id == "1706.03762"
+        assert paper.title == "Attention Is All You Need"
+        assert len(paper.authors) == 3
+        assert paper.authors[0].name == "Ashish Vaswani"
+        assert paper.authors[0].affiliation == "Google Brain"
+        assert paper.published == "2017-06-12T17:57:34Z"
+        assert paper.primary_category == "cs.CL"
+        assert "cs.CL" in paper.categories
+        assert "cs.LG" in paper.categories
+        assert paper.comment == "15 pages, 5 figures"
+        assert "NIPS 2017" in paper.journal_ref
+        assert paper.doi == "10.48550/arXiv.1706.03762"
+        assert paper.pdf_url == "http://arxiv.org/pdf/1706.03762v7"
+        assert paper.abstract_url == "http://arxiv.org/abs/1706.03762v7"
 
     def test_empty_feed(self):
         entries, meta = _parse_feed(SAMPLE_EMPTY_FEED)
@@ -93,18 +91,18 @@ class TestParseFeed:
         entries, meta = _parse_feed(SAMPLE_MULTI_FEED)
         assert len(entries) == 2
         assert meta["total_results"] == 2
-        assert entries[0]["arxiv_id"] == "1706.03762"
-        assert entries[1]["arxiv_id"] == "2010.11929"
+        assert entries[0].arxiv_id == "1706.03762"
+        assert entries[1].arxiv_id == "2010.11929"
 
     def test_title_whitespace_normalized(self):
         entries, _ = _parse_feed(SAMPLE_SEARCH_FEED)
         # Title should have no extra whitespace
-        assert "\n" not in entries[0]["title"]
-        assert "  " not in entries[0]["title"]
+        assert "\n" not in entries[0].title
+        assert "  " not in entries[0].title
 
     def test_summary_whitespace_normalized(self):
         entries, _ = _parse_feed(SAMPLE_SEARCH_FEED)
-        assert "\n" not in entries[0]["summary"]
+        assert "\n" not in entries[0].summary
 
 
 # ── Error Classes ────────────────────────────────────────────
@@ -188,7 +186,7 @@ class TestGetPaperParams:
         with ArxivClient(throttle_seconds=0) as api:
             result = api.get_paper("1706.03762")
 
-        assert result["arxiv_id"] == "1706.03762"
+        assert result.arxiv_id == "1706.03762"
 
         request = httpx_mock.get_request()
         assert "id_list=1706.03762" in str(request.url)
@@ -220,8 +218,8 @@ class TestGetPapersParams:
             results = api.get_papers(["1706.03762", "2010.11929"])
 
         assert len(results) == 2
-        assert results[0]["arxiv_id"] == "1706.03762"
-        assert results[1]["arxiv_id"] == "2010.11929"
+        assert results[0].arxiv_id == "1706.03762"
+        assert results[1].arxiv_id == "2010.11929"
 
         request = httpx_mock.get_request()
         assert "id_list=1706.03762%2C2010.11929" in str(request.url)

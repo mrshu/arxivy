@@ -9,6 +9,8 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from arxivy.api.client import Author, Paper
+
 
 def _truncate(text: str, max_length: int = 60) -> str:
     if not text:
@@ -18,10 +20,10 @@ def _truncate(text: str, max_length: int = 60) -> str:
     return text[: max_length - 3] + "..."
 
 
-def _format_authors(authors: list[dict[str, Any]], max_length: int = 30) -> str:
+def _format_authors(authors: list[Author], max_length: int = 30) -> str:
     if not authors:
         return ""
-    names = [a.get("name", "") for a in authors]
+    names = [a.name for a in authors]
     if len(names) > 2:
         result = f"{names[0]} et al."
     else:
@@ -36,7 +38,7 @@ def _year_from_date(date_str: str) -> str:
 
 
 def format_papers_table(
-    papers: list[dict[str, Any]],
+    papers: list[Paper],
     meta: dict[str, Any] | None = None,
     console: Console | None = None,
     show_abstract: bool = False,
@@ -44,7 +46,7 @@ def format_papers_table(
     """Print papers as a Rich table to the console.
 
     Args:
-        papers: List of paper dicts to display.
+        papers: List of Paper objects to display.
         meta: Optional pagination metadata.
         console: Rich console instance.
         show_abstract: If True, include the abstract/summary column.
@@ -65,14 +67,14 @@ def format_papers_table(
         if not paper:
             continue
         row = [
-            paper.get("arxiv_id", ""),
-            _year_from_date(paper.get("published", "")),
-            paper.get("primary_category", ""),
-            paper.get("title", ""),
-            _format_authors(paper.get("authors", [])),
+            paper.arxiv_id,
+            _year_from_date(paper.published),
+            paper.primary_category,
+            paper.title,
+            _format_authors(paper.authors),
         ]
         if show_abstract:
-            row.append(paper.get("summary", ""))
+            row.append(paper.summary)
         table.add_row(*row)
 
     console.print(table)
@@ -86,7 +88,7 @@ def format_papers_table(
 
 
 def format_paper_detail(
-    paper: dict[str, Any],
+    paper: Paper,
     console: Console | None = None,
 ) -> None:
     """Print a detailed single-paper view as a Rich Panel."""
@@ -94,40 +96,35 @@ def format_paper_detail(
         console = Console()
 
     lines = Text()
-    lines.append(paper.get("title", ""), style="bold")
+    lines.append(paper.title, style="bold")
     lines.append("\n\n")
 
     # Authors
-    authors = paper.get("authors", [])
-    if authors:
+    if paper.authors:
         author_strs = []
-        for a in authors:
-            name = a.get("name", "")
-            affil = a.get("affiliation", "")
-            if affil:
-                author_strs.append(f"{name} ({affil})")
+        for a in paper.authors:
+            if a.affiliation:
+                author_strs.append(f"{a.name} ({a.affiliation})")
             else:
-                author_strs.append(name)
+                author_strs.append(a.name)
         lines.append("Authors: ", style="bold")
         lines.append(", ".join(author_strs))
         lines.append("\n")
 
     # Dates
     lines.append("Published: ", style="bold")
-    lines.append(paper.get("published", ""))
+    lines.append(paper.published)
     lines.append("\n")
-    if paper.get("updated") and paper["updated"] != paper.get("published"):
+    if paper.updated and paper.updated != paper.published:
         lines.append("Updated: ", style="bold")
-        lines.append(paper["updated"])
+        lines.append(paper.updated)
         lines.append("\n")
 
     # Categories
     lines.append("Categories: ", style="bold")
-    categories = paper.get("categories", [])
-    primary = paper.get("primary_category", "")
     cat_strs = []
-    for c in categories:
-        if c == primary:
+    for c in paper.categories:
+        if c == paper.primary_category:
             cat_strs.append(f"[{c}]")
         else:
             cat_strs.append(c)
@@ -135,35 +132,35 @@ def format_paper_detail(
     lines.append("\n")
 
     # Optional fields
-    if paper.get("doi"):
+    if paper.doi:
         lines.append("DOI: ", style="bold")
-        lines.append(paper["doi"])
+        lines.append(paper.doi)
         lines.append("\n")
 
-    if paper.get("journal_ref"):
+    if paper.journal_ref:
         lines.append("Journal: ", style="bold")
-        lines.append(paper["journal_ref"])
+        lines.append(paper.journal_ref)
         lines.append("\n")
 
-    if paper.get("comment"):
+    if paper.comment:
         lines.append("Comment: ", style="bold")
-        lines.append(paper["comment"])
+        lines.append(paper.comment)
         lines.append("\n")
 
     # Links
     lines.append("\n")
     lines.append("PDF: ", style="bold")
-    lines.append(paper.get("pdf_url", ""))
+    lines.append(paper.pdf_url)
     lines.append("\n")
     lines.append("Abstract page: ", style="bold")
-    lines.append(paper.get("abstract_url", ""))
+    lines.append(paper.abstract_url)
     lines.append("\n")
 
     # Abstract
-    if paper.get("summary"):
+    if paper.summary:
         lines.append("\n")
         lines.append("Abstract: ", style="bold")
-        lines.append(paper["summary"])
+        lines.append(paper.summary)
 
-    panel = Panel(lines, title=f"arXiv:{paper.get('arxiv_id', '')}", expand=False)
+    panel = Panel(lines, title=f"arXiv:{paper.arxiv_id}", expand=False)
     console.print(panel)
